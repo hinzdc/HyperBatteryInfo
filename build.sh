@@ -67,15 +67,19 @@ if [ ! -f debug.keystore ]; then
     -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 fi
 
-$APKSIGNER sign --ks debug.keystore --ks-pass pass:android --out build/HyperBatteryInfo.apk build/aligned.apk
-$APKSIGNER verify build/HyperBatteryInfo.apk
+VERSION_NAME=$(grep -o 'android:versionName="[^"]*"' AndroidManifest.xml | cut -d'"' -f2)
+APK_NAME="HyperBatteryInfo-v${VERSION_NAME}.apk"
+APK_PATH="build/${APK_NAME}"
+
+$APKSIGNER sign --ks debug.keystore --ks-pass pass:android --out "$APK_PATH" build/aligned.apk
+$APKSIGNER verify "$APK_PATH"
 
 BUILD_DATE=$(date +%Y-%m-%d)
 BUILD_TIMESTAMP=$(date +%Y-%m-%d_%H-%M-%S)
 BACKUP_DIR="riwayat/$BUILD_DATE"
-BACKUP_APK="$BACKUP_DIR/HyperBatteryInfo_${BUILD_TIMESTAMP}.apk"
+BACKUP_APK="$BACKUP_DIR/HyperBatteryInfo-v${VERSION_NAME}_${BUILD_TIMESTAMP}.apk"
 mkdir -p "$BACKUP_DIR"
-cp build/HyperBatteryInfo.apk "$BACKUP_APK"
+cp "$APK_PATH" "$BACKUP_APK"
 
-echo "SUCCESS! Clean Release APK created at build/HyperBatteryInfo.apk"
+echo "SUCCESS! Clean Release APK created at $APK_PATH"
 echo "BACKUP! APK backed up to $BACKUP_APK"

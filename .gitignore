@@ -1,5 +1,6 @@
 # Build outputs & generated files
 build/
+riwayat/
 *.apk
 *.idsig
 *.ap_
