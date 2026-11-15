@@ -5,9 +5,9 @@
 **Analitik Telemetri Baterai Tingkat Lanjut, Dual Health Telemetry, Profil Termal & Kecerdasan Pengisian Daya untuk Xiaomi HyperOS**
 
 [![Platform](https://img.shields.io/badge/Platform-Xiaomi%20HyperOS%201%20%7C%202%20%7C%203%20%7C%204-0A84FF?style=for-the-badge)](https://github.com/hinzdc)
-[![Android](https://img.shields.io/badge/Android-8.0%2B%20(Hingga%20Android%2016)-30D158?style=for-the-badge)](https://developer.android.com)
+[![Android](https://img.shields.io/badge/Android-8.0%2B%20(Hingga%20Android%2017)-30D158?style=for-the-badge)](https://developer.android.com)
 [![Xposed](https://img.shields.io/badge/Xposed%20%2F%20LSPosed-Didukung-7C3AED?style=for-the-badge)](https://github.com/LSPosed/LSPosed)
-[![Publisher](https://img.shields.io/badge/Publisher-SARGAVERSE-FF9F0A?style=for-the-badge)](https://github.com/hinzdc)
+[![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 
 🌐 **Bahasa / Language:** [**English**](README.md) | [**Bahasa Indonesia**](README-ID.md)
 
@@ -17,7 +17,7 @@
 
 ## Ringkasan
 
-**Hyper Battery Info** (`com.sargaverse.hyperbatteryinfo`) adalah aplikasi analitik telemetri baterai dan modul Xposed/LSPosed bergaya native yang dirancang khusus untuk **Xiaomi HyperOS (HyperOS 1, 2, 3, dan 4)**.
+**Hyper Battery Info** adalah aplikasi analitik telemetri baterai dan modul Xposed/LSPosed bergaya native yang dirancang khusus untuk **Xiaomi HyperOS (HyperOS 1, 2, 3, dan 4)**.
 
 Aplikasi ini menjembatani perbedaan antara persentase kesehatan baterai sistem HyperOS yang telah dikalibrasi dengan data perangkat keras mentah (*raw hardware telemetry*) dari kernel (`sysfs`), chip *fuel gauge* / *Battery Management System* (`bms`), serta sensor termal SoC—menampilkan metrik *real-time*, grafik historis kontinu, dan diagnostik perangkat keras dalam antarmuka minimalis khas HyperOS.
 
@@ -114,7 +114,7 @@ BatteryInfoX/
 
 ## Persyaratan Sistem
 
-- **Perangkat:** Xiaomi, Redmi, atau POCO yang menjalankan **Xiaomi HyperOS 1, 2, 3, atau 4** (Android 8.0 – Android 16).
+- **Perangkat:** Xiaomi, Redmi, atau POCO yang menjalankan **Xiaomi HyperOS 1, 2, 3, atau 4** (Android 8.0 – Android 17).
 - **Akses Root (Disarankan):** KernelSU, Magisk, atau APatch untuk akses langsung ke node kernel `/sys/class/power_supply/bms/` dan `/sys/class/thermal/`.
 - **Framework Xposed (Opsional):** LSPosed (Zygisk / Riru) untuk mengaktifkan integrasi UI langsung di dalam aplikasi Keamanan (*Security Center*) HyperOS.
 
@@ -122,28 +122,45 @@ BatteryInfoX/
 
 ## Cara Kompilasi dari Kode Sumber (Build from Source)
 
-Proyek ini dilengkapi skrip kompilasi mandiri ([`build.sh`](build.sh)) yang cepat untuk mengompilasi resource, kode Java, dan bytecode DEX tanpa memerlukan Gradle daemon yang berat.
+Proyek ini dilengkapi skrip kompilasi mandiri yang cepat untuk mengompilasi resource, kode Java, dan bytecode DEX tanpa memerlukan Gradle daemon yang berat.
 
 ### Prasyarat Lingkungan Build
 - Android SDK Platform (`android-35/android.jar`)
 - Android SDK Build-Tools (`d8`, `apksigner`)
 - `aapt2`, `javac` (JDK 17+), dan `python3` (untuk pemaketan APK dan *4-byte zipalign* pada `resources.arsc`)
 
-### Perintah Build & Instalasi
+### macOS / Linux
 
 ```bash
 # 1. Clone repositori
 git clone https://github.com/hinzdc/HyperBatteryInfo.git
 cd HyperBatteryInfo
 
-# 2. Jalankan skrip kompilasi mandiri (otomatis membackup APK ke riwayat/<YYYY-MM-DD>/)
+# 2. Jalankan skrip kompilasi
 bash build.sh
 
-# 3. Instal APK yang telah ditandatangani melalui ADB
-adb install -r build/HyperBatteryInfo.apk
+# 3. Instal via ADB
+adb install -r build/HyperBatteryInfo-v*.apk
+```
 
-# Atau instal langsung dari perangkat (Termux dengan akses root):
-su -c "cp build/HyperBatteryInfo.apk /data/local/tmp/ && pm install -r /data/local/tmp/HyperBatteryInfo.apk && rm -f /data/local/tmp/HyperBatteryInfo.apk"
+### Termux (Android, langsung di perangkat)
+
+```bash
+# Jalankan skrip khusus Termux
+bash build-termux.sh
+
+# Instal langsung dengan akses root
+su -c "pm install -r build/HyperBatteryInfo-v*.apk"
+```
+
+### Windows (Command Prompt)
+
+```bat
+REM Jalankan skrip Windows
+build.bat
+
+REM Instal via ADB
+adb install -r build\HyperBatteryInfo-v*.apk
 ```
 
 ---
@@ -168,6 +185,6 @@ su -c "cp build/HyperBatteryInfo.apk /data/local/tmp/ && pm install -r /data/loc
 
 ---
 
-## Lisensi & Kredit
+## Lisensi
 
-Dikembangkan dan dikelola oleh **SARGAVERSE** untuk komunitas **Xiaomi HyperOS**.
+Proyek ini dilisensikan di bawah **GNU General Public License v3.0**. Lihat file [LICENSE](LICENSE) untuk detail lengkap.

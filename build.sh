@@ -1,13 +1,78 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
+# =============================================================================
+# Hyper Battery Info — Build Script (macOS & Linux)
+# Usage: bash build.sh
+# =============================================================================
 set -e
 
-SDK="/data/data/com.termux/files/home/android-sdk"
-BUILD_TOOLS="$SDK/build-tools/34.0.0"
-PLATFORM_JAR="$SDK/platforms/android-35/android.jar"
-AAPT2="/data/data/com.termux/files/usr/bin/aapt2"
-D8="bash $BUILD_TOOLS/d8"
-APKSIGNER="bash $BUILD_TOOLS/apksigner"
+# ---------------------------------------------------------------------------
+# 1. Detect OS and locate Android SDK
+# ---------------------------------------------------------------------------
+OS="$(uname -s)"
 
+if [ "$OS" = "Darwin" ]; then
+    # macOS: check common SDK locations
+    if [ -n "$ANDROID_HOME" ] && [ -d "$ANDROID_HOME" ]; then
+        SDK="$ANDROID_HOME"
+    elif [ -d "$HOME/Library/Android/sdk" ]; then
+        SDK="$HOME/Library/Android/sdk"
+    elif [ -d "$HOME/Android/sdk" ]; then
+        SDK="$HOME/Android/sdk"
+    else
+        echo "ERROR: Android SDK not found. Set ANDROID_HOME or install via Android Studio."
+        exit 1
+    fi
+elif [ "$OS" = "Linux" ]; then
+    if [ -n "$ANDROID_HOME" ] && [ -d "$ANDROID_HOME" ]; then
+        SDK="$ANDROID_HOME"
+    elif [ -d "$HOME/Android/Sdk" ]; then
+        SDK="$HOME/Android/Sdk"
+    elif [ -d "$HOME/android-sdk" ]; then
+        SDK="$HOME/android-sdk"
+    else
+        echo "ERROR: Android SDK not found. Set ANDROID_HOME or install via sdkmanager."
+        exit 1
+    fi
+else
+    echo "ERROR: Unsupported OS: $OS. Use build-termux.sh on Android/Termux or build.bat on Windows."
+    exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# 2. Locate build tools (pick highest version if multiple exist)
+# ---------------------------------------------------------------------------
+BUILD_TOOLS_DIR="$SDK/build-tools"
+if [ ! -d "$BUILD_TOOLS_DIR" ]; then
+    echo "ERROR: build-tools directory not found at $BUILD_TOOLS_DIR"
+    exit 1
+fi
+
+BUILD_TOOLS="$(ls -1 "$BUILD_TOOLS_DIR" | sort -V | tail -n1)"
+BUILD_TOOLS_PATH="$BUILD_TOOLS_DIR/$BUILD_TOOLS"
+echo "[INFO] Using build-tools: $BUILD_TOOLS"
+
+PLATFORM_JAR="$SDK/platforms/android-35/android.jar"
+if [ ! -f "$PLATFORM_JAR" ]; then
+    echo "ERROR: android-35 platform not found at $PLATFORM_JAR"
+    exit 1
+fi
+
+# Locate aapt2 — prefer system package, fallback to build-tools
+if command -v aapt2 &>/dev/null; then
+    AAPT2="aapt2"
+elif [ -f "$BUILD_TOOLS_PATH/aapt2" ]; then
+    AAPT2="$BUILD_TOOLS_PATH/aapt2"
+else
+    echo "ERROR: aapt2 not found. Install via: sdkmanager 'build-tools;$BUILD_TOOLS'"
+    exit 1
+fi
+
+D8="bash $BUILD_TOOLS_PATH/d8"
+APKSIGNER="bash $BUILD_TOOLS_PATH/apksigner"
+
+# ---------------------------------------------------------------------------
+# 3. Build
+# ---------------------------------------------------------------------------
 echo "[1/5] Cleaning and preparing build directory..."
 rm -rf build
 mkdir -p build/classes build/dex build/apk
@@ -17,7 +82,6 @@ $AAPT2 compile --dir res -o build/res.zip
 $AAPT2 link -I "$PLATFORM_JAR" --manifest AndroidManifest.xml --java src -o build/base_res.apk build/res.zip
 
 echo "[3/5] Compiling Java code with javac..."
-# Compile stubs to stubs/classes if needed, or compile against stubs
 mkdir -p build/stubs_classes
 find stubs -name "*.java" > build/stubs_src.txt
 javac -cp "$PLATFORM_JAR" -d build/stubs_classes @build/stubs_src.txt
@@ -25,7 +89,7 @@ javac -cp "$PLATFORM_JAR" -d build/stubs_classes @build/stubs_src.txt
 find src -name "*.java" > build/sources.txt
 javac -cp "$PLATFORM_JAR:build/stubs_classes" -d build/classes @build/sources.txt
 
-echo "[4/5] Compiling DEX with D8 (EXCLUDING Xposed API stubs)..."
+echo "[4/5] Compiling DEX with D8 (excluding Xposed API stubs)..."
 find build/classes/com/sargaverse/hyperbatteryinfo -name "*.class" > build/classes.txt
 $D8 --output build/dex/ $(cat build/classes.txt)
 
@@ -81,5 +145,9 @@ BACKUP_APK="$BACKUP_DIR/HyperBatteryInfo-v${VERSION_NAME}_${BUILD_TIMESTAMP}.apk
 mkdir -p "$BACKUP_DIR"
 cp "$APK_PATH" "$BACKUP_APK"
 
-echo "SUCCESS! Clean Release APK created at $APK_PATH"
-echo "BACKUP! APK backed up to $BACKUP_APK"
+echo ""
+echo "SUCCESS! APK created at $APK_PATH"
+echo "BACKUP!  APK backed up to $BACKUP_APK"
+echo ""
+echo "To install via ADB:"
+echo "  adb install -r $APK_PATH"

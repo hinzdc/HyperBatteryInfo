@@ -5,9 +5,9 @@
 **Advanced Battery Telemetry, Dual Health Analytics, Thermal Profiling & Charging Intelligence for Xiaomi HyperOS**
 
 [![Platform](https://img.shields.io/badge/Platform-Xiaomi%20HyperOS%201%20%7C%202%20%7C%203%20%7C%204-0A84FF?style=for-the-badge)](https://github.com/hinzdc)
-[![Android](https://img.shields.io/badge/Android-8.0%2B%20(Up%20to%20Android%2016)-30D158?style=for-the-badge)](https://developer.android.com)
+[![Android](https://img.shields.io/badge/Android-8.0%2B%20(Up%20to%20Android%2017)-30D158?style=for-the-badge)](https://developer.android.com)
 [![Xposed](https://img.shields.io/badge/Xposed%20%2F%20LSPosed-Supported-7C3AED?style=for-the-badge)](https://github.com/LSPosed/LSPosed)
-[![Publisher](https://img.shields.io/badge/Publisher-SARGAVERSE-FF9F0A?style=for-the-badge)](https://github.com/hinzdc)
+[![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 
 🌐 **Language / Bahasa:** [**English**](README.md) | [**Bahasa Indonesia**](README-ID.md)
 
@@ -17,7 +17,7 @@
 
 ## Overview
 
-**Hyper Battery Info** (`com.sargaverse.hyperbatteryinfo`) is a native-styled battery analytics application and Xposed/LSPosed module engineered specifically for **Xiaomi HyperOS (HyperOS 1, 2, 3, and 4)**.
+**Hyper Battery Info** is a native-styled battery analytics application and Xposed/LSPosed module engineered specifically for **Xiaomi HyperOS (HyperOS 1, 2, 3, and 4)**.
 
 It bridges the gap between Xiaomi's calibrated system battery health and raw hardware telemetry from the kernel (`sysfs`), fuel gauge IC / Battery Management System (`bms`), and SoC thermal zones—presenting real-time metrics, continuous historical charts, and hardware diagnostics in a clean, minimal HyperOS interface.
 
@@ -114,7 +114,7 @@ BatteryInfoX/
 
 ## Requirements
 
-- **Device:** Xiaomi, Redmi, or POCO device running **Xiaomi HyperOS 1, 2, 3, or 4** (Android 8.0 – Android 16).
+- **Device:** Xiaomi, Redmi, or POCO device running **Xiaomi HyperOS 1, 2, 3, or 4** (Android 8.0 – Android 17).
 - **Root Access (Recommended):** KernelSU, Magisk, or APatch for direct kernel `/sys/class/power_supply/bms/` and `/sys/class/thermal/` access.
 - **Xposed Framework (Optional):** LSPosed (Zygisk / Riru) to enable native UI injection inside Xiaomi Security Center.
 
@@ -122,28 +122,45 @@ BatteryInfoX/
 
 ## Building from Source
 
-This project includes a fast, self-contained build script ([`build.sh`](build.sh)) that compiles resources, Java sources, and DEX bytecode without requiring a heavy Gradle daemon.
+This project includes fast, self-contained build scripts that compile resources, Java sources, and DEX bytecode without requiring a heavy Gradle daemon.
 
 ### Prerequisites
 - Android SDK Platform (`android-35/android.jar`)
 - Android SDK Build-Tools (`d8`, `apksigner`)
 - `aapt2`, `javac` (JDK 17+), and `python3` (used for APK packaging and 4-byte `resources.arsc` alignment)
 
-### Build & Install Commands
+### macOS / Linux
 
 ```bash
 # 1. Clone the repository
 git clone https://github.com/hinzdc/HyperBatteryInfo.git
 cd HyperBatteryInfo
 
-# 2. Run the standalone build script (also backs up signed APK to riwayat/<YYYY-MM-DD>/)
+# 2. Run the build script
 bash build.sh
 
-# 3. Install the signed APK via ADB
-adb install -r build/HyperBatteryInfo.apk
+# 3. Install via ADB
+adb install -r build/HyperBatteryInfo-v*.apk
+```
 
-# Or install directly on-device (Termux with root):
-su -c "cp build/HyperBatteryInfo.apk /data/local/tmp/ && pm install -r /data/local/tmp/HyperBatteryInfo.apk && rm -f /data/local/tmp/HyperBatteryInfo.apk"
+### Termux (Android, on-device)
+
+```bash
+# Run the Termux-specific build script
+bash build-termux.sh
+
+# Install directly with root
+su -c "pm install -r build/HyperBatteryInfo-v*.apk"
+```
+
+### Windows (Command Prompt)
+
+```bat
+REM Run the Windows build script
+build.bat
+
+REM Install via ADB
+adb install -r build\HyperBatteryInfo-v*.apk
 ```
 
 ---
@@ -168,6 +185,6 @@ su -c "cp build/HyperBatteryInfo.apk /data/local/tmp/ && pm install -r /data/loc
 
 ---
 
-## License & Credits
+## License
 
-Developed and maintained by **SARGAVERSE** for the **Xiaomi HyperOS** community.
+This project is licensed under the **GNU General Public License v3.0**. See the [LICENSE](LICENSE) file for details.
