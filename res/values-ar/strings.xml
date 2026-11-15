@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hyper Battery Info</string>
+    <string name="app_subtitle">المراقبة • التحليل • التشخيص</string>
+    <string name="module_desc">معلومات البطارية المتقدمة لأجهزة Xiaomi HyperOS</string>
+    <string name="developer_name">SARGAVERSE</string>
+
+    <!-- Menu Integration in Security Center -->
+    <string name="menu_advanced_battery_info">Hyper Battery Info</string>
+
+    <!-- Dashboard Main Sections -->
+    <string name="battery_health_card_title">صحة البطارية</string>
+    <string name="live_metrics_title">المقاييس المباشرة</string>
+    <string name="main_menu_title">القائمة الرئيسية</string>
+
+    <!-- Metrics Cards -->
+    <string name="metric_temperature">درجة الحرارة</string>
+    <string name="metric_charging_power">قدرة الشحن</string>
+    <string name="metric_voltage">الجهد</string>
+    <string name="metric_current">التيار</string>
+
+    <string name="status_discharging">تفريغ</string>
+    <string name="status_charging">شحن</string>
+    <string name="status_full">ممتلئة</string>
+    <string name="status_not_charging">لا تشحن</string>
+    <string name="status_unknown">غير معروف</string>
+
+    <!-- Health Assessment -->
+    <string name="health_excellent">ممتازة</string>
+    <string name="health_good">جيدة</string>
+    <string name="health_fair">مقبولة</string>
+    <string name="health_poor">ضعيفة</string>
+    <string name="health_critical">حرجة</string>
+
+    <!-- 7 Main Features -->
+    <string name="menu_overview">نظرة عامة على البطارية</string>
+    <string name="menu_charging_history">سجل الشحن</string>
+    <string name="menu_consumption_analysis">تحليل الاستهلاك</string>
+    <string name="menu_health_degradation">الصحة والتدهور</string>
+    <string name="menu_thermal_analysis">التحليل الحراري</string>
+    <string name="menu_battery_diagnostics">تشخيص البطارية</string>
+    <string name="menu_data_export">تصدير البيانات</string>
+
+    <!-- Feature 1: Overview -->
+    <string name="overview_battery_level">مستوى البطارية الحالي</string>
+    <string name="overview_charge_counter">عداد الشحنة</string>
+    <string name="overview_design_capacity">السعة التصميمية</string>
+    <string name="overview_estimated_capacity">السعة التقديرية</string>
+    <string name="overview_remaining_capacity">السعة المتبقية</string>
+    <string name="overview_capacity_loss">فقدان السعة</string>
+    <string name="overview_technology">تقنية البطارية</string>
+    <string name="overview_manufacturer">الشركة المصنعة</string>
+    <string name="overview_serial">الرقم التسلسلي</string>
+    <string name="overview_manufacturing_date">تاريخ التصنيع</string>
+    <string name="overview_first_use_date">أول استخدام</string>
+    <string name="overview_cycle_count">عدد دورات الشحن</string>
+
+    <!-- Feature 2: Charging History -->
+    <string name="charge_history_total_sessions">إجمالي جلسات الشحن</string>
+    <string name="charge_history_sessions_today">جلسات اليوم</string>
+    <string name="charge_history_avg_duration">متوسط المدة</string>
+    <string name="charge_history_avg_speed">متوسط القدرة</string>
+    <string name="charge_history_fastest">أسرع جلسة</string>
+    <string name="charge_history_slowest">أبطأ جلسة</string>
+    <string name="charge_type_standard">شحن قياسي</string>
+    <string name="charge_type_fast">شحن سريع</string>
+    <string name="charge_type_turbo">شحن فائق (Turbo)</string>
+    <string name="charge_type_wireless">شحن لاسلكي</string>
+
+    <!-- Feature 3: Consumption Analysis -->
+    <string name="usage_battery_left">البطارية المتبقية</string>
+    <string name="usage_estimated_remaining">الوقت المتبقي التقديري</string>
+    <string name="usage_daily_average">المتوسط اليومي</string>
+    <string name="usage_screen_on_drain">استهلاك الشاشة نشطة</string>
+    <string name="usage_screen_off_drain">استهلاك الشاشة مطفأة</string>
+    <string name="usage_idle_drain">استهلاك وضع السكون</string>
+    <string name="usage_drain_rate">معدل التفريغ</string>
+
+    <!-- Feature 4: Health &amp; Degradation -->
+    <string name="health_degradation_rate">معدل التدهور</string>
+    <string name="health_loss_per_month">متوسط الفقد الشهري</string>
+    <string name="period_7_days">7 أيام</string>
+    <string name="period_30_days">30 يومًا</string>
+    <string name="period_90_days">90 يومًا</string>
+    <string name="period_6_months">6 أشهر</string>
+    <string name="period_1_year">سنة واحدة</string>
+    <string name="period_all_time">كل الوقت</string>
+
+    <!-- Feature 5: Thermal Analysis -->
+    <string name="thermal_current">درجة الحرارة الحالية</string>
+    <string name="thermal_min">أدنى حرارة</string>
+    <string name="thermal_max">أعلى حرارة</string>
+    <string name="thermal_avg">متوسط الحرارة</string>
+    <string name="thermal_normal">طبيعية</string>
+    <string name="thermal_warm">دافئة</string>
+    <string name="thermal_hot">ساخنة</string>
+    <string name="thermal_critical">حرجة</string>
+    <string name="thermal_highest_today">أعلى حرارة اليوم</string>
+
+    <!-- Feature 6: Battery Diagnostics -->
+    <string name="diag_quick_test">فحص سريع للبطارية</string>
+    <string name="diag_advanced_test">تشخيص متقدم</string>
+    <string name="diag_voltage_test">استقرار الجهد</string>
+    <string name="diag_charging_test">استقرار الشحن</string>
+    <string name="diag_thermal_test">الاستجابة الحرارية</string>
+    <string name="diag_drain_test">اختبار التفريغ</string>
+    <string name="diag_status_pass">ناجح</string>
+    <string name="diag_status_warning">تحذير</string>
+    <string name="diag_status_fail">فشل</string>
+    <string name="diag_status_na">غير متاح</string>
+
+    <!-- Feature 7: Data Export -->
+    <string name="export_format">صيغة التصدير</string>
+    <string name="export_categories">الفئات</string>
+    <string name="export_date_range">النطاق الزمني</string>
+    <string name="export_button">تصدير البيانات</string>
+    <string name="db_backup">نسخ احتياطي للقاعدة</string>
+    <string name="db_restore">استعادة القاعدة</string>
+    <string name="db_clear">مسح السجل</string>
+
+    <!-- General UI Elements -->
+    <string name="action_back">رجوع</string>
+    <string name="loading">جارٍ التحميل...</string>
+    <string name="empty_data">لا توجد بيانات</string>
+    <string name="not_available">غير متاح</string>
+</resources>

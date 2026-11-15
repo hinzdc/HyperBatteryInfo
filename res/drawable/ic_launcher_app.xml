@@ -1,0 +1,45 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- HyperOS Dark Emerald Squircle Background -->
+    <path
+        android:fillColor="#0D1F14"
+        android:pathData="M24,6 H84 A18,18 0 0,1 102,24 V84 A18,18 0 0,1 84,102 H24 A18,18 0 0,1 6,84 V24 A18,18 0 0,1 24,6 Z" />
+
+    <!-- Subtle Inner Glow Ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1D4D2F"
+        android:strokeWidth="2.5"
+        android:pathData="M25,8.5 H83 A16.5,16.5 0 0,1 99.5,25 V83 A16.5,16.5 0 0,1 83,99.5 H25 A16.5,16.5 0 0,1 8.5,83 V25 A16.5,16.5 0 0,1 25,8.5 Z" />
+
+    <!-- Battery Positive Terminal Cap -->
+    <path
+        android:fillColor="#30D158"
+        android:pathData="M43,19 H65 A3,3 0 0,1 68,22 V25 H40 V22 A3,3 0 0,1 43,19 Z" />
+
+    <!-- Battery Body Outer Shell -->
+    <path
+        android:fillColor="#132F1E"
+        android:strokeColor="#30D158"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M37,26 H71 A8,8 0 0,1 79,34 V79 A8,8 0 0,1 71,87 H37 A8,8 0 0,1 29,79 V34 A8,8 0 0,1 37,26 Z" />
+
+    <!-- Battery Energy Fill Level Accent -->
+    <path
+        android:fillColor="#1C4B2E"
+        android:pathData="M33,56 H75 V78 A5,5 0 0,1 70,83 H38 A5,5 0 0,1 33,78 Z" />
+
+    <!-- Center HyperCharge Lightning Bolt -->
+    <path
+        android:fillColor="#30D158"
+        android:strokeColor="#A7F3D0"
+        android:strokeWidth="1.2"
+        android:strokeLineJoin="round"
+        android:pathData="M57.5,35 L41.5,58 H53.5 L49.5,78 L66.5,54 H54.5 Z" />
+</vector>

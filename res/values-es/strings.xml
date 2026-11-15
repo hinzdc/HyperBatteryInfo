@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hyper Battery Info</string>
+    <string name="app_subtitle">Monitoreo • Análisis • Diagnóstico</string>
+    <string name="module_desc">Información avanzada de batería para Xiaomi HyperOS</string>
+    <string name="developer_name">SARGAVERSE</string>
+
+    <!-- Menu Integration in Security Center -->
+    <string name="menu_advanced_battery_info">Hyper Battery Info</string>
+
+    <!-- Dashboard Main Sections -->
+    <string name="battery_health_card_title">Salud de la batería</string>
+    <string name="live_metrics_title">Métricas en tiempo real</string>
+    <string name="main_menu_title">Menú principal</string>
+
+    <!-- Metrics Cards -->
+    <string name="metric_temperature">Temperatura</string>
+    <string name="metric_charging_power">Potencia de carga</string>
+    <string name="metric_voltage">Voltaje</string>
+    <string name="metric_current">Corriente</string>
+
+    <string name="status_discharging">Descargando</string>
+    <string name="status_charging">Cargando</string>
+    <string name="status_full">Completa</string>
+    <string name="status_not_charging">Sin carga</string>
+    <string name="status_unknown">Desconocido</string>
+
+    <!-- Health Assessment -->
+    <string name="health_excellent">Excelente</string>
+    <string name="health_good">Buena</string>
+    <string name="health_fair">Aceptable</string>
+    <string name="health_poor">Degradada</string>
+    <string name="health_critical">Crítica</string>
+
+    <!-- 7 Main Features -->
+    <string name="menu_overview">Resumen de batería</string>
+    <string name="menu_charging_history">Historial de carga</string>
+    <string name="menu_consumption_analysis">Análisis de consumo</string>
+    <string name="menu_health_degradation">Salud y degradación</string>
+    <string name="menu_thermal_analysis">Análisis térmico</string>
+    <string name="menu_battery_diagnostics">Diagnóstico de batería</string>
+    <string name="menu_data_export">Exportar datos</string>
+
+    <!-- Feature 1: Overview -->
+    <string name="overview_battery_level">Nivel actual</string>
+    <string name="overview_charge_counter">Contador de carga</string>
+    <string name="overview_design_capacity">Capacidad de diseño</string>
+    <string name="overview_estimated_capacity">Capacidad estimada</string>
+    <string name="overview_remaining_capacity">Capacidad restante</string>
+    <string name="overview_capacity_loss">Pérdida de capacidad</string>
+    <string name="overview_technology">Tecnología</string>
+    <string name="overview_manufacturer">Fabricante</string>
+    <string name="overview_serial">Número de serie</string>
+    <string name="overview_manufacturing_date">Fecha de fabricación</string>
+    <string name="overview_first_use_date">Primer uso</string>
+    <string name="overview_cycle_count">Ciclos de carga</string>
+
+    <!-- Feature 2: Charging History -->
+    <string name="charge_history_total_sessions">Total de sesiones</string>
+    <string name="charge_history_sessions_today">Sesiones de hoy</string>
+    <string name="charge_history_avg_duration">Duración promedio</string>
+    <string name="charge_history_avg_speed">Potencia promedio</string>
+    <string name="charge_history_fastest">Sesión más rápida</string>
+    <string name="charge_history_slowest">Sesión más lenta</string>
+    <string name="charge_type_standard">Carga estándar</string>
+    <string name="charge_type_fast">Carga rápida</string>
+    <string name="charge_type_turbo">Carga turbo</string>
+    <string name="charge_type_wireless">Carga inalámbrica</string>
+
+    <!-- Feature 3: Consumption Analysis -->
+    <string name="usage_battery_left">Batería restante</string>
+    <string name="usage_estimated_remaining">Tiempo estimado</string>
+    <string name="usage_daily_average">Consumo diario promedio</string>
+    <string name="usage_screen_on_drain">Consumo con pantalla</string>
+    <string name="usage_screen_off_drain">Consumo en reposo</string>
+    <string name="usage_idle_drain">Drenaje en espera</string>
+    <string name="usage_drain_rate">Tasa de descarga</string>
+
+    <!-- Feature 4: Health &amp; Degradation -->
+    <string name="health_degradation_rate">Tasa de degradación</string>
+    <string name="health_loss_per_month">Pérdida mensual promedio</string>
+    <string name="period_7_days">7 días</string>
+    <string name="period_30_days">30 días</string>
+    <string name="period_90_days">90 días</string>
+    <string name="period_6_months">6 meses</string>
+    <string name="period_1_year">1 año</string>
+    <string name="period_all_time">Todo el tiempo</string>
+
+    <!-- Feature 5: Thermal Analysis -->
+    <string name="thermal_current">Temperatura actual</string>
+    <string name="thermal_min">Temperatura mínima</string>
+    <string name="thermal_max">Temperatura máxima</string>
+    <string name="thermal_avg">Temperatura promedio</string>
+    <string name="thermal_normal">Normal</string>
+    <string name="thermal_warm">Templada</string>
+    <string name="thermal_hot">Caliente</string>
+    <string name="thermal_critical">Crítica</string>
+    <string name="thermal_highest_today">Máxima de hoy</string>
+
+    <!-- Feature 6: Battery Diagnostics -->
+    <string name="diag_quick_test">Prueba rápida</string>
+    <string name="diag_advanced_test">Diagnóstico avanzado</string>
+    <string name="diag_voltage_test">Estabilidad de voltaje</string>
+    <string name="diag_charging_test">Estabilidad de carga</string>
+    <string name="diag_thermal_test">Respuesta térmica</string>
+    <string name="diag_drain_test">Prueba de descarga</string>
+    <string name="diag_status_pass">APROBADO</string>
+    <string name="diag_status_warning">ADVERTENCIA</string>
+    <string name="diag_status_fail">FALLO</string>
+    <string name="diag_status_na">NO DISPONIBLE</string>
+
+    <!-- Feature 7: Data Export -->
+    <string name="export_format">Formato de exportación</string>
+    <string name="export_categories">Categorías</string>
+    <string name="export_date_range">Rango de fechas</string>
+    <string name="export_button">Exportar datos</string>
+    <string name="db_backup">Respaldar base de datos</string>
+    <string name="db_restore">Restaurar base de datos</string>
+    <string name="db_clear">Borrar historial</string>
+
+    <!-- General UI Elements -->
+    <string name="action_back">Atrás</string>
+    <string name="loading">Cargando...</string>
+    <string name="empty_data">Sin datos</string>
+    <string name="not_available">No disponible</string>
+</resources>

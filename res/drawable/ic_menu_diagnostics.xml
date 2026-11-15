@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Symmetric Shield Outline (Centered at X=12.0, Y=3.2..20.8) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12,3.2L5,6.2V11.5C5,16.1 8,19.6 12,20.8C16,19.6 19,16.1 19,11.5V6.2L12,3.2Z" />
+    <!-- Optically Centered Checkmark -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9,11.8L11.2,14L15.2,9.8" />
+</vector>

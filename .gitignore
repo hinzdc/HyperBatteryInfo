@@ -1,0 +1,27 @@
+# Build outputs & generated files
+build/
+*.apk
+*.idsig
+*.ap_
+*.dex
+*.class
+src/com/sargaverse/hyperbatteryinfo/R.java
+
+# Keystore & local test/database files
+debug.keystore
+*.jks
+*.keystore
+test.db
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.tmp
+*.bak
+*~

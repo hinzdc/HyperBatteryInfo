@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hyper Battery Info</string>
+    <string name="app_subtitle">모니터링 • 분석 • 진단</string>
+    <string name="module_desc">Xiaomi HyperOS 전용 고급 배터리 정보 모듈</string>
+    <string name="developer_name">SARGAVERSE</string>
+
+    <!-- Menu Integration in Security Center -->
+    <string name="menu_advanced_battery_info">Hyper Battery Info</string>
+
+    <!-- Dashboard Main Sections -->
+    <string name="battery_health_card_title">배터리 수명 및 상태</string>
+    <string name="live_metrics_title">실시간 배터리 메트릭</string>
+    <string name="main_menu_title">메인 메뉴</string>
+
+    <!-- Metrics Cards -->
+    <string name="metric_temperature">온도</string>
+    <string name="metric_charging_power">충전 전력</string>
+    <string name="metric_voltage">전압</string>
+    <string name="metric_current">전류</string>
+
+    <string name="status_discharging">방전 중</string>
+    <string name="status_charging">충전 중</string>
+    <string name="status_full">완충됨</string>
+    <string name="status_not_charging">충전 중지</string>
+    <string name="status_unknown">알 수 없음</string>
+
+    <!-- Health Assessment -->
+    <string name="health_excellent">매우 좋음</string>
+    <string name="health_good">양호</string>
+    <string name="health_fair">보통</string>
+    <string name="health_poor">나쁨</string>
+    <string name="health_critical">교체 필요</string>
+
+    <!-- 7 Main Features -->
+    <string name="menu_overview">배터리 개요</string>
+    <string name="menu_charging_history">충전 기록</string>
+    <string name="menu_consumption_analysis">전력 소모 분석</string>
+    <string name="menu_health_degradation">수명 및 열화</string>
+    <string name="menu_thermal_analysis">발열 분석</string>
+    <string name="menu_battery_diagnostics">배터리 하드웨어 진단</string>
+    <string name="menu_data_export">데이터 내보내기</string>
+
+    <!-- Feature 1: Overview -->
+    <string name="overview_battery_level">현재 배터리 잔량</string>
+    <string name="overview_charge_counter">전하 카운터</string>
+    <string name="overview_design_capacity">설계 용량</string>
+    <string name="overview_estimated_capacity">예상 완충 용량</string>
+    <string name="overview_remaining_capacity">남은 용량</string>
+    <string name="overview_capacity_loss">용량 손실</string>
+    <string name="overview_technology">배터리 기술</string>
+    <string name="overview_manufacturer">제조사</string>
+    <string name="overview_serial">일련 번호</string>
+    <string name="overview_manufacturing_date">제조 일자</string>
+    <string name="overview_first_use_date">최초 사용 일자</string>
+    <string name="overview_cycle_count">충전 사이클</string>
+
+    <!-- Feature 2: Charging History -->
+    <string name="charge_history_total_sessions">총 충전 횟수</string>
+    <string name="charge_history_sessions_today">오늘 충전 횟수</string>
+    <string name="charge_history_avg_duration">평균 충전 시간</string>
+    <string name="charge_history_avg_speed">평균 충전 속도</string>
+    <string name="charge_history_fastest">최단 충전 기록</string>
+    <string name="charge_history_slowest">최장 충전 기록</string>
+    <string name="charge_type_standard">일반 충전</string>
+    <string name="charge_type_fast">고속 충전</string>
+    <string name="charge_type_turbo">터보 충전 (HyperCharge)</string>
+    <string name="charge_type_wireless">무선 충전</string>
+
+    <!-- Feature 3: Consumption Analysis -->
+    <string name="usage_battery_left">배터리 잔량</string>
+    <string name="usage_estimated_remaining">예상 남은 시간</string>
+    <string name="usage_daily_average">일일 평균 사용량</string>
+    <string name="usage_screen_on_drain">화면 켜짐 소모율</string>
+    <string name="usage_screen_off_drain">화면 꺼짐 소모율</string>
+    <string name="usage_idle_drain">대기 중 소모율</string>
+    <string name="usage_drain_rate">방전 속도</string>
+
+    <!-- Feature 4: Health &amp; Degradation -->
+    <string name="health_degradation_rate">열화율</string>
+    <string name="health_loss_per_month">월평균 용량 손실</string>
+    <string name="period_7_days">7일</string>
+    <string name="period_30_days">30일</string>
+    <string name="period_90_days">90일</string>
+    <string name="period_6_months">6개월</string>
+    <string name="period_1_year">1년</string>
+    <string name="period_all_time">전체 기간</string>
+
+    <!-- Feature 5: Thermal Analysis -->
+    <string name="thermal_current">현재 배터리 온도</string>
+    <string name="thermal_min">최저 온도</string>
+    <string name="thermal_max">최고 온도</string>
+    <string name="thermal_avg">평균 온도</string>
+    <string name="thermal_normal">정상</string>
+    <string name="thermal_warm">따뜻함</string>
+    <string name="thermal_hot">뜨거움</string>
+    <string name="thermal_critical">과열</string>
+    <string name="thermal_highest_today">오늘 최고 온도</string>
+
+    <!-- Feature 6: Battery Diagnostics -->
+    <string name="diag_quick_test">빠른 배터리 검사</string>
+    <string name="diag_advanced_test">고급 하드웨어 진단</string>
+    <string name="diag_voltage_test">전압 안정성 테스트</string>
+    <string name="diag_charging_test">충전 안정성 테스트</string>
+    <string name="diag_thermal_test">열 반응성 테스트</string>
+    <string name="diag_drain_test">배터리 방전 테스트</string>
+    <string name="diag_status_pass">통과</string>
+    <string name="diag_status_warning">주의</string>
+    <string name="diag_status_fail">실패</string>
+    <string name="diag_status_na">측정 불가</string>
+
+    <!-- Feature 7: Data Export -->
+    <string name="export_format">내보내기 형식</string>
+    <string name="export_categories">데이터 항목</string>
+    <string name="export_date_range">기간 선택</string>
+    <string name="export_button">데이터 내보내기</string>
+    <string name="db_backup">데이터베이스 백업</string>
+    <string name="db_restore">데이터베이스 복원</string>
+    <string name="db_clear">기록 초기화</string>
+
+    <!-- General UI Elements -->
+    <string name="action_back">뒤로</string>
+    <string name="loading">불러오는 중...</string>
+    <string name="empty_data">데이터 없음</string>
+    <string name="not_available">사용 불가</string>
+</resources>

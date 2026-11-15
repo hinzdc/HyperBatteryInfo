@@ -1,0 +1,343 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Application Info -->
+    <string name="app_name">Hyper Battery Info</string>
+    <string name="app_subtitle">Monitoring • Analysis • Diagnostics</string>
+    <string name="module_desc">Advanced Battery Information for HyperOS Only</string>
+    <string name="developer_name">SARGAVERSE</string>
+
+    <!-- Menu Integration in Security Center -->
+    <string name="menu_advanced_battery_info">Hyper Battery Info</string>
+
+    <!-- Dashboard Main Sections -->
+    <string name="battery_health_card_title">Battery Health</string>
+    <string name="live_metrics_title">Live Battery Metrics</string>
+    <string name="main_menu_title">Main Menu</string>
+
+    <!-- Metrics Cards -->
+    <string name="metric_temperature">Temperature</string>
+    <string name="metric_charging_power">Charging Power</string>
+    <string name="metric_voltage">Voltage</string>
+    <string name="metric_current">Current</string>
+
+    <!-- Battery Status -->
+    <string name="status_discharging">Discharging</string>
+    <string name="status_charging">Charging</string>
+    <string name="status_full">Full</string>
+    <string name="status_not_charging">Not Charging</string>
+    <string name="status_idle">Idle</string>
+    <string name="status_unknown">Unknown</string>
+    <string name="status_unavailable">Unavailable</string>
+    <string name="status_active">Active</string>
+    <string name="label_active_inline">(Active)</string>
+
+    <!-- Health Assessment -->
+    <string name="health_excellent">Excellent</string>
+    <string name="health_good">Good</string>
+    <string name="health_fair">Fair</string>
+    <string name="health_poor">Poor</string>
+    <string name="health_critical">Critical</string>
+
+    <!-- 7 Main Features + Settings -->
+    <string name="menu_overview">Battery Summary</string>
+    <string name="menu_overview_desc">Complete information &amp; battery status</string>
+    <string name="menu_charging_history">Charging History</string>
+    <string name="menu_charging_history_desc">Session logs, duration, temp &amp; speed</string>
+    <string name="menu_consumption_analysis">Consumption Analysis</string>
+    <string name="menu_consumption_analysis_desc">Usage graph &amp; battery drain</string>
+    <string name="menu_health_degradation">Health &amp; Degradation</string>
+    <string name="menu_health_degradation_desc">Health history, capacity &amp; cycles</string>
+    <string name="menu_thermal_analysis">Thermal Analysis</string>
+    <string name="menu_thermal_analysis_desc">Temperature graphs &amp; heat patterns</string>
+    <string name="menu_battery_diagnostics">Battery Diagnostics</string>
+    <string name="menu_battery_diagnostics_desc">Condition check &amp; recommendations</string>
+    <string name="menu_data_export">Data Export</string>
+    <string name="menu_data_export_desc">Save reports (CSV/JSON)</string>
+    <string name="menu_settings">Settings</string>
+
+    <!-- Feature 1: Overview -->
+    <string name="overview_battery_level">Current Battery Level</string>
+    <string name="overview_charge_counter">Charge Counter</string>
+    <string name="overview_design_capacity">Design Capacity</string>
+    <string name="overview_estimated_capacity">Estimated Full Capacity</string>
+    <string name="overview_remaining_capacity">Remaining Capacity</string>
+    <string name="overview_capacity_loss">Capacity Loss</string>
+    <string name="overview_technology">Battery Technology</string>
+    <string name="overview_manufacturer">Manufacturer</string>
+    <string name="overview_serial">Serial Number</string>
+    <string name="overview_manufacturing_date">Manufacturing Date</string>
+    <string name="overview_first_use_date">First Usage Date</string>
+    <string name="overview_cycle_count">Cycle Count</string>
+    <string name="section_battery_capacity">Battery Capacity</string>
+    <string name="section_hardware_info">Battery Hardware Information</string>
+    <string name="section_telemetry_sources">Telemetry Details &amp; Sources</string>
+    <string name="overview_sys_health">HyperOS System Health</string>
+    <string name="overview_bms_soh">Hardware BMS SOH</string>
+    <string name="overview_capacity_retention">Capacity Retention</string>
+    <string name="overview_battery_status">Battery Status</string>
+    <string name="overview_power_source">Power Source</string>
+    <string name="overview_battery_model">Battery Model</string>
+    <string name="overview_primary_source">Primary Health Source</string>
+    <string name="overview_calc_method">Calculation Method</string>
+    <string name="overview_fuel_gauge">Hardware Fuel Gauge</string>
+    <string name="overview_anti_aging">Xiaomi Anti-Aging</string>
+    <string name="overview_data_arch">Data Architecture</string>
+    <string name="overview_calibrated">%1$s (Anti-Aging Calibrated)</string>
+    <string name="overview_bms_sensor">%1$s (TI BQ28Z610 Sensor)</string>
+    <string name="overview_fcc_ratio">%.1f %% (FCC / Design)</string>
+
+    <!-- Feature 2: Charging History -->
+    <string name="charge_history_total_sessions">Total Charging Sessions</string>
+    <string name="charge_history_sessions_today">Sessions Today</string>
+    <string name="charge_history_avg_duration">Average Charging Duration</string>
+    <string name="charge_history_avg_speed">Average Speed</string>
+    <string name="charge_history_fastest">Fastest Session</string>
+    <string name="charge_history_slowest">Slowest Session</string>
+    <string name="charge_type_standard">Standard Charging</string>
+    <string name="charge_type_fast">Fast Charging</string>
+    <string name="charge_type_turbo">Turbo Charging</string>
+    <string name="charge_type_wireless">Wireless Charging</string>
+    <string name="section_charging_curve">Charging Power &amp; Thermal Curve</string>
+    <string name="section_recorded_sessions">Recorded Charging Sessions</string>
+    <string name="legend_charging_power">Charging Power (W)</string>
+    <string name="legend_battery_temp">Battery Temp (°C)</string>
+    <string name="charging_no_sessions">No charging sessions recorded yet.
+Connect charger to record telemetry.</string>
+    <string name="session_date">Session Date</string>
+    <string name="session_battery_range">Battery Range</string>
+    <string name="session_duration">Duration</string>
+    <string name="session_classification">Classification</string>
+    <string name="session_peak_power">Peak Power</string>
+    <string name="session_energy_added">Energy Added</string>
+    <string name="duration_mins">%1$d mins</string>
+
+    <!-- Feature 3: Consumption Analysis -->
+    <string name="usage_battery_left">Battery Left</string>
+    <string name="usage_estimated_remaining">Estimated Usage Remaining</string>
+    <string name="usage_daily_average">Average Daily Use</string>
+    <string name="usage_screen_on_drain">Screen-on Drain</string>
+    <string name="usage_screen_off_drain">Screen-off Drain</string>
+    <string name="usage_idle_drain">Idle Battery Drain</string>
+    <string name="usage_drain_rate">Discharge Rate</string>
+    <string name="section_level_history_proj">Battery Level History &amp; Projection</string>
+    <string name="section_drain_diagnostics">Battery Drain Diagnostics</string>
+    <string name="section_discharge_rates">Discharge Rates</string>
+    <string name="kpi_est_remaining">Estimated Remaining</string>
+    <string name="est_remaining_format">%1$dh %2$dm</string>
+    <string name="est_remaining_format_approx">~%1$dh %2$dm</string>
+    <string name="legend_discharging">Discharging (%)</string>
+    <string name="legend_charging">Charging (%)</string>
+    <string name="legend_projection">Projection (%)</string>
+    <string name="proj_collecting_data">Projection unavailable — collecting trend telemetry</string>
+    <string name="drain_status_optimal_title">Status: Normal (Deep Sleep Optimal)</string>
+    <string name="drain_status_optimal_desc">No abnormal idle wake-locks or rapid discharge spikes detected over the last 24 hours.</string>
+    <string name="drain_rate_format">%.1f %% / hr</string>
+    <string name="drain_rate_day_format">%.0f%% / day</string>
+    <string name="drain_collecting_data">N/A (Collecting data)</string>
+    <string name="sot_estimate">Estimated SOT Remaining</string>
+    <string name="sot_hours_format">%.1f hrs</string>
+
+    <!-- Feature 4: Health & Degradation -->
+    <string name="health_degradation_rate">Degradation Rate</string>
+    <string name="health_loss_per_month">Average Loss per Month</string>
+    <string name="period_7_days">7 Days</string>
+    <string name="period_30_days">30 Days</string>
+    <string name="period_90_days">90 Days</string>
+    <string name="period_6_months">6 Months</string>
+    <string name="period_1_year">1 Year</string>
+    <string name="period_all_time">All Time</string>
+    <string name="section_health_assessment">Battery Health Assessment</string>
+    <string name="section_degradation_trend">Degradation Trend (Cycles &amp; Aging)</string>
+    <string name="section_aging_metrics">Aging Metrics &amp; Dual Telemetry</string>
+    <string name="health_coulomb_calc">Calculated from hardware coulomb counter: (%1$s / %2$s)</string>
+    <string name="legend_health_pct">Health Retention (%)</string>
+    <string name="health_recal_optimal">Battery fuel gauge calibration is optimal. No deep discharge recalibration required.</string>
+
+    <!-- Feature 5: Thermal Analysis -->
+    <string name="thermal_current">Current Battery Temp</string>
+    <string name="thermal_min">Minimum Temperature</string>
+    <string name="thermal_max">Maximum Temperature</string>
+    <string name="thermal_avg">Average Temperature</string>
+    <string name="thermal_normal">Normal</string>
+    <string name="thermal_warm">Warm</string>
+    <string name="thermal_hot">Hot</string>
+    <string name="thermal_critical">Critical</string>
+    <string name="thermal_highest_today">Highest Temperature Today</string>
+    <string name="section_thermal_curve">Dual Thermal Curve (Battery &amp; CPU)</string>
+    <string name="section_thermal_behavior">Thermal Behavior &amp; Throttling Limits</string>
+    <string name="thermal_kpi_battery">Battery Temp</string>
+    <string name="thermal_kpi_cpu">CPU Thermal</string>
+    <string name="thermal_kpi_gpu">GPU Thermal</string>
+    <string name="thermal_kpi_daily_avg">Daily Average</string>
+    <string name="legend_batt_temp">Battery Temp (°C)</string>
+    <string name="legend_cpu_temp">CPU Temp (°C)</string>
+    <string name="thermal_safe_title">Operating State: Normal / Stable</string>
+    <string name="thermal_safe_desc">Device thermal dissipation is functioning within manufacturer nominal operating thresholds.</string>
+    <string name="thermal_row_status">Thermal Status</string>
+    <string name="thermal_row_charge_limit">Charging Thermal Limit</string>
+    <string name="thermal_row_charge_limit_val">Throttle above 45.0 °C</string>
+    <string name="thermal_row_protect">Hardware Protection</string>
+    <string name="thermal_row_protect_val">Safe Shutdown at 55.0 °C</string>
+
+    <!-- Feature 6: Battery Diagnostics -->
+    <string name="diag_quick_test">Quick Battery Test</string>
+    <string name="diag_advanced_test">Advanced Battery Test</string>
+    <string name="diag_voltage_test">Voltage Stability Test</string>
+    <string name="diag_charging_test">Charging Stability Test</string>
+    <string name="diag_thermal_test">Thermal Response Test</string>
+    <string name="diag_drain_test">Battery Drain Test</string>
+    <string name="diag_status_pass">PASS</string>
+    <string name="diag_status_warning">WARNING</string>
+    <string name="diag_status_fail">FAIL</string>
+    <string name="diag_status_na">N/A</string>
+    <string name="diag_header_score">Hardware Diagnostic Score</string>
+    <string name="diag_subtitle_tests">%1$d tests evaluated</string>
+    <string name="section_diag_results">Diagnostic Test Results</string>
+    <string name="diag_row_measured">Measured</string>
+    <string name="diag_row_reference">Reference</string>
+
+    <!-- Feature 7: Data Export -->
+    <string name="export_format">Export Format</string>
+    <string name="export_categories">Export Categories</string>
+    <string name="export_date_range">Date Range</string>
+    <string name="export_button">Export Data</string>
+    <string name="db_backup">Backup Database</string>
+    <string name="db_restore">Restore Database</string>
+    <string name="db_clear">Clear History</string>
+    <string name="section_export_formats">Export Formats</string>
+    <string name="btn_export_csv">Export Summary as CSV</string>
+    <string name="btn_export_json">Export Full Report as JSON</string>
+    <string name="btn_export_diag_txt">Export Diagnostic Report as TXT</string>
+    <string name="btn_export_sessions_csv">Export Charging History as CSV</string>
+    <string name="section_db_mgmt">Database Management</string>
+    <string name="db_size_label">Local Database Size</string>
+    <string name="db_persistence_label">Persistence Engine</string>
+    <string name="db_retention_label">Data Retention</string>
+    <string name="db_retention_val">Rolling 90 Days</string>
+    <string name="toast_saved">Saved: %1$s</string>
+    <string name="toast_export_error">Export error: %1$s</string>
+
+    <!-- Feature 8: Settings -->
+    <string name="settings_notif_section">Live Battery Notification (Notification Panel)</string>
+    <string name="settings_notif_enable_title">Enable Live Battery Notification</string>
+    <string name="settings_notif_enable_desc">Display real-time battery telemetry in the Android notification panel</string>
+    <string name="settings_notif_pct_title">Battery Percentage (%)</string>
+    <string name="settings_notif_pct_desc">Show current battery percentage level</string>
+    <string name="settings_notif_mah_title">Remaining Capacity (mAh)</string>
+    <string name="settings_notif_mah_desc">Show remaining battery capacity in mAh</string>
+    <string name="settings_notif_current_title">Current (mA)</string>
+    <string name="settings_notif_current_desc">Positive (+) when charging, negative (-) when discharging</string>
+    <string name="settings_notif_power_title">Real-Time Power (W)</string>
+    <string name="settings_notif_power_desc">Active wattage and flow direction</string>
+    <string name="settings_notif_voltage_title">Cell Voltage (V)</string>
+    <string name="settings_notif_voltage_desc">Current battery cell voltage in Volts</string>
+    <string name="settings_notif_temp_title">Battery Temp &amp; Thermal Status (°C)</string>
+    <string name="settings_notif_temp_desc">Battery temperature and thermal classification (Normal / Warm / Hot / Critical)</string>
+    <string name="settings_notif_status_title">Charging Status</string>
+    <string name="settings_notif_status_desc">Show Charging, Discharging, Full, or Idle status</string>
+    <string name="settings_notif_statusbar_icon_title">Show Icon in Status Bar</string>
+    <string name="settings_notif_statusbar_icon_desc">Show or hide notification icon in status bar. Card in notification panel remains visible</string>
+    <string name="settings_notif_interval_title">Telemetry Update Interval</string>
+    <string name="settings_notif_interval_desc">Notification refresh rate: 1s (real-time), 3s, or 5s</string>
+    <string name="settings_chart_section">Chart Display &amp; Analysis Settings</string>
+    <string name="settings_chart_thickness_title">Chart Line Thickness</string>
+    <string name="settings_chart_thickness_desc">Stroke width for history lines and indicators across charts</string>
+    <string name="settings_chart_legend_title">Show Chart Legends</string>
+    <string name="settings_chart_legend_desc">Show indicator keys for lines and projections</string>
+    <string name="settings_chart_fill_title">Show Historical Area Fill</string>
+    <string name="settings_chart_fill_desc">Display smooth translucent gradient below actual recorded lines</string>
+    <string name="settings_chart_proj_title">Show Consumption Projections</string>
+    <string name="settings_chart_proj_desc">Display dotted projection curve based on usage trends</string>
+    <string name="settings_chart_markers_title">X-Axis Time Markers</string>
+    <string name="settings_chart_markers_desc">Evenly distributed time points across the horizontal axis</string>
+    <string name="markers_3">3 Points</string>
+    <string name="markers_5">5 Points (Standard)</string>
+    <string name="markers_7">7 Points</string>
+    <string name="settings_chart_range_title">Default Time Range</string>
+    <string name="settings_chart_range_desc">Default time window shown on chart pages</string>
+    <string name="settings_theme_section">App Appearance &amp; Theme</string>
+    <string name="settings_theme_mode_title">Interface Theme Mode</string>
+    <string name="settings_theme_mode_desc">Theme changes apply instantly and persist across restarts</string>
+    <string name="settings_theme_system">Follow System</string>
+    <string name="settings_theme_dark">Dark Mode</string>
+    <string name="settings_theme_light">Light Mode</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_desc">Default: follow system language</string>
+    <string name="settings_status_section">Telemetry &amp; Database Status</string>
+    <string name="settings_status_service">Telemetry Service Status</string>
+    <string name="settings_status_last_update">Last Telemetry Update</string>
+    <string name="settings_status_db">Local Database Status</string>
+    <string name="settings_status_last_sample">Last Recorded Sample</string>
+    <string name="settings_status_notif_perm">Android Notification Permission</string>
+    <string name="settings_actions_section">System &amp; Monitoring Actions</string>
+    <string name="settings_btn_restart">Restart Monitoring &amp; Telemetry</string>
+    <string name="settings_btn_notif_settings">Open Android Notification Settings</string>
+    <string name="settings_btn_battery_opt">Open Battery Optimization Settings</string>
+    <string name="settings_toast_restarted">Battery monitoring service restarted successfully</string>
+    <string name="settings_toast_min_one_field">At least 1 item (Battery Percentage) must remain enabled</string>
+
+    <!-- About Section -->
+    <string name="about_title">About Application</string>
+    <string name="about_description">Advanced battery monitoring for Xiaomi HyperOS: real-time telemetry (current, voltage, power, temperature), charging history, consumption &amp; thermal analysis, battery health estimation, hardware diagnostics, live battery notification, and CSV/JSON/TXT data export.</string>
+    <string name="about_version">Version</string>
+    <string name="about_publisher">Publisher</string>
+    <string name="about_package">Package</string>
+    <string name="about_compatibility">Compatibility</string>
+    <string name="about_device">Device</string>
+    <string name="about_system">System</string>
+    <string name="about_notes">Important notes:
+• All data is stored locally on device; no telemetry is sent over the network.
+• The LSPosed module (scope Security Center / com.miui.securitycenter) integrates a shortcut under Settings → Battery.
+• Current, power, and capacity metrics are read from hardware sensors; accuracy depends on hardware support.
+• For stable live notifications, disable battery optimization for this app.
+• Health estimates and projections are algorithmic calculations, not official manufacturer metrics.</string>
+
+    <!-- Chart Time Range Labels -->
+    <string name="time_range_30m">30 Mins</string>
+    <string name="time_range_1h">1 Hour</string>
+    <string name="time_range_3h">3 Hours</string>
+    <string name="time_range_6h">6 Hours</string>
+    <string name="time_range_12h">12 Hours</string>
+    <string name="time_range_20h">20 Hours</string>
+    <string name="time_range_24h">24 Hours</string>
+    <string name="time_range_7d">7 Days</string>
+    <string name="time_range_30d">30 Days</string>
+    <string name="time_range_90d">90 Days</string>
+
+    <!-- Notification Labels -->
+    <string name="notif_battery">Battery: </string>
+    <string name="notif_consumption">Consumption: </string>
+    <string name="notif_voltage">Voltage: </string>
+    <string name="notif_power">Power: </string>
+    <string name="notif_status">Status: </string>
+    <string name="notif_temperature">Temperature: </string>
+
+    <!-- Chart View -->
+    <string name="chart_empty_title">No historical data recorded yet</string>
+    <string name="chart_empty_desc">Data accumulates automatically during usage</string>
+    <string name="chart_scrub_projection">(Projection)</string>
+
+    <!-- Dashboard Live Statuses -->
+    <string name="temp_status_hot">Hot</string>
+    <string name="temp_status_warm">Warm</string>
+    <string name="temp_status_normal">Normal</string>
+    <string name="power_status_flash">Flash charge</string>
+    <string name="power_status_fast">Fast charge</string>
+    <string name="power_status_charging">Charging</string>
+    <string name="power_status_discharging">Discharging</string>
+
+    <!-- General UI Elements -->
+    <string name="action_back">Back</string>
+    <string name="loading">Loading...</string>
+    <string name="empty_data">No data available</string>
+    <string name="not_available">N/A</string>
+    <string name="status_service_active_fgs">Active (Foreground &amp; Engine)</string>
+    <string name="status_service_active_engine">Active (Engine Real-Time)</string>
+    <string name="status_service_active_no_notif">Active (No Notification)</string>
+    <string name="status_service_stopped">Stopped</string>
+    <string name="status_db_healthy">Healthy • %1$d KB (%2$d samples)</string>
+    <string name="status_no_samples">No samples recorded yet</string>
+    <string name="status_perm_granted">Granted (Active)</string>
+    <string name="status_perm_not_granted">Not Granted (POST_NOTIFICATIONS)</string>
+    <string name="status_perm_blocked">Blocked in System Settings</string>
+</resources>

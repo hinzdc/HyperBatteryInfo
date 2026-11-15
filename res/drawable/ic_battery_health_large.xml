@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Symmetric Top Terminal Cap (Centered at X=12) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#30D158"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M9.8,2.8H14.2" />
+    <!-- Symmetric Battery Outer Frame (X=6.5..17.5, Y=5.2..21.0, Center X=12) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#30D158"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9,5.2H15A2.5,2.5 0 0,1 17.5,7.7V18.5A2.5,2.5 0 0,1 15,21H9A2.5,2.5 0 0,1 6.5,18.5V7.7A2.5,2.5 0 0,1 9,5.2Z" />
+    <!-- Point-Symmetric Center Lightning Bolt (Center at 12.0, 13.1) -->
+    <path
+        android:fillColor="#30D158"
+        android:strokeColor="#30D158"
+        android:strokeWidth="0.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12.6,8.6L9.5,13.3H12.1L11.4,17.6L14.5,12.9H11.9Z" />
+</vector>

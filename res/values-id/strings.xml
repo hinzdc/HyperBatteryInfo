@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Application Info -->
+    <string name="app_name">Hyper Battery Info</string>
+    <string name="app_subtitle">Monitoring • Analysis • Diagnostics</string>
+    <string name="module_desc">Informasi Baterai Tingkat Lanjut Khusus HyperOS</string>
+    <string name="developer_name">SARGAVERSE</string>
+
+    <!-- Menu Integration in Security Center -->
+    <string name="menu_advanced_battery_info">Hyper Battery Info</string>
+
+    <!-- Dashboard Main Sections -->
+    <string name="battery_health_card_title">Battery Health</string>
+    <string name="live_metrics_title">Live Battery Metrics</string>
+    <string name="main_menu_title">Menu Utama</string>
+
+    <!-- Metrics Cards -->
+    <string name="metric_temperature">Suhu Baterai</string>
+    <string name="metric_charging_power">Daya Pengisian</string>
+    <string name="metric_voltage">Tegangan Sel</string>
+    <string name="metric_current">Arus Konsumsi</string>
+
+    <!-- Battery Status -->
+    <string name="status_discharging">Discharging</string>
+    <string name="status_charging">Charging</string>
+    <string name="status_full">Full</string>
+    <string name="status_not_charging">Tidak Mengisi</string>
+    <string name="status_idle">Idle</string>
+    <string name="status_unknown">Tidak Diketahui</string>
+    <string name="status_unavailable">Tidak Tersedia</string>
+    <string name="status_active">Aktif</string>
+    <string name="label_active_inline">(Aktif)</string>
+
+    <!-- Health Assessment -->
+    <string name="health_excellent">Sangat Baik</string>
+    <string name="health_good">Baik</string>
+    <string name="health_fair">Cukup</string>
+    <string name="health_poor">Kurang</string>
+    <string name="health_critical">Kritis</string>
+
+    <!-- 7 Main Features + Settings -->
+    <string name="menu_overview">Battery Summary</string>
+    <string name="menu_overview_desc">Informasi lengkap &amp; status baterai</string>
+    <string name="menu_charging_history">Charging History</string>
+    <string name="menu_charging_history_desc">Log sesi, durasi, suhu &amp; kecepatan</string>
+    <string name="menu_consumption_analysis">Consumption Analysis</string>
+    <string name="menu_consumption_analysis_desc">Grafik pemakaian &amp; konsumsi baterai</string>
+    <string name="menu_health_degradation">Health &amp; Degradation</string>
+    <string name="menu_health_degradation_desc">Histori kesehatan, kapasitas &amp; siklus</string>
+    <string name="menu_thermal_analysis">Thermal Analysis</string>
+    <string name="menu_thermal_analysis_desc">Grafik suhu &amp; pola pelepasan panas</string>
+    <string name="menu_battery_diagnostics">Battery Diagnostics</string>
+    <string name="menu_battery_diagnostics_desc">Pemeriksaan kondisi &amp; rekomendasi</string>
+    <string name="menu_data_export">Data Export</string>
+    <string name="menu_data_export_desc">Simpan laporan (CSV/JSON)</string>
+    <string name="menu_settings">Settings</string>
+
+    <!-- Feature 1: Overview -->
+    <string name="overview_battery_level">Tingkat Baterai Saat Ini</string>
+    <string name="overview_charge_counter">Penghitung Muatan (Coulomb)</string>
+    <string name="overview_design_capacity">Kapasitas Desain Pabrik</string>
+    <string name="overview_estimated_capacity">Estimasi Kapasitas Penuh (FCC)</string>
+    <string name="overview_remaining_capacity">Sisa Kapasitas Tersedia</string>
+    <string name="overview_capacity_loss">Penurunan Kapasitas</string>
+    <string name="overview_technology">Teknologi Sel Baterai</string>
+    <string name="overview_manufacturer">Pabrikan Baterai</string>
+    <string name="overview_serial">Nomor Seri</string>
+    <string name="overview_manufacturing_date">Tanggal Produksi</string>
+    <string name="overview_first_use_date">Tanggal Penggunaan Pertama</string>
+    <string name="overview_cycle_count">Jumlah Siklus Pengisian</string>
+    <string name="section_battery_capacity">Kapasitas Baterai</string>
+    <string name="section_hardware_info">Informasi Perangkat Keras Baterai</string>
+    <string name="section_telemetry_sources">Detail &amp; Sumber Telemetri</string>
+    <string name="overview_sys_health">Kesehatan Sistem HyperOS</string>
+    <string name="overview_bms_soh">Hardware BMS SOH</string>
+    <string name="overview_capacity_retention">Retensi Kapasitas</string>
+    <string name="overview_battery_status">Status Baterai</string>
+    <string name="overview_power_source">Sumber Daya</string>
+    <string name="overview_battery_model">Model Baterai</string>
+    <string name="overview_primary_source">Sumber Utama Kesehatan</string>
+    <string name="overview_calc_method">Metode Perhitungan</string>
+    <string name="overview_fuel_gauge">Hardware Fuel Gauge</string>
+    <string name="overview_anti_aging">Anti-Penuaan Xiaomi</string>
+    <string name="overview_data_arch">Arsitektur Data</string>
+    <string name="overview_calibrated">%1$s (Kalibrasi Anti-Penuaan)</string>
+    <string name="overview_bms_sensor">%1$s (Sensor TI BQ28Z610)</string>
+    <string name="overview_fcc_ratio">%.1f %% (FCC / Desain)</string>
+
+    <!-- Feature 2: Charging History -->
+    <string name="charge_history_total_sessions">Total Sesi Pengisian</string>
+    <string name="charge_history_sessions_today">Pengisian Hari Ini</string>
+    <string name="charge_history_avg_duration">Rata-rata Durasi Pengisian</string>
+    <string name="charge_history_avg_speed">Kecepatan Rata-rata</string>
+    <string name="charge_history_fastest">Sesi Tercepat</string>
+    <string name="charge_history_slowest">Sesi Terlama</string>
+    <string name="charge_type_standard">Pengisian Standar</string>
+    <string name="charge_type_fast">Fast Charging</string>
+    <string name="charge_type_turbo">Turbo Charging</string>
+    <string name="charge_type_wireless">Pengisian Nirkabel</string>
+    <string name="section_charging_curve">Kurva Daya &amp; Suhu Pengisian</string>
+    <string name="section_recorded_sessions">Riwayat Sesi Pengisian</string>
+    <string name="legend_charging_power">Daya Pengisian (W)</string>
+    <string name="legend_battery_temp">Suhu Baterai (°C)</string>
+    <string name="charging_no_sessions">Belum ada sesi pengisian daya tercatat.
+Hubungkan pengisi daya untuk merekam telemetri.</string>
+    <string name="session_date">Tanggal Sesi</string>
+    <string name="session_battery_range">Rentang Baterai</string>
+    <string name="session_duration">Durasi</string>
+    <string name="session_classification">Klasifikasi</string>
+    <string name="session_peak_power">Daya Puncak</string>
+    <string name="session_energy_added">Energi Ditambahkan</string>
+    <string name="duration_mins">%1$d menit</string>
+
+    <!-- Feature 3: Consumption Analysis -->
+    <string name="usage_battery_left">Sisa Baterai</string>
+    <string name="usage_estimated_remaining">Estimasi Sisa Penggunaan</string>
+    <string name="usage_daily_average">Rata-rata Penggunaan Harian</string>
+    <string name="usage_screen_on_drain">Pengurasan Layar Menyala</string>
+    <string name="usage_screen_off_drain">Pengurasan Layar Mati</string>
+    <string name="usage_idle_drain">Pengurasan Saat Siaga (Idle)</string>
+    <string name="usage_drain_rate">Laju Pengosongan</string>
+    <string name="section_level_history_proj">Riwayat &amp; Proyeksi Level Baterai</string>
+    <string name="section_drain_diagnostics">Diagnostik Pengurasan Baterai</string>
+    <string name="section_discharge_rates">Laju Pengosongan Baterai</string>
+    <string name="kpi_est_remaining">Estimasi Sisa Waktu</string>
+    <string name="est_remaining_format">%1$dj %2$dm</string>
+    <string name="est_remaining_format_approx">~%1$dj %2$dm</string>
+    <string name="legend_discharging">Penggunaan (%)</string>
+    <string name="legend_charging">Pengisian (%)</string>
+    <string name="legend_projection">Proyeksi (%)</string>
+    <string name="proj_collecting_data">Proyeksi belum tersedia — mengumpulkan data tren aktual</string>
+    <string name="drain_status_optimal_title">Status: Normal (Deep Sleep Optimal)</string>
+    <string name="drain_status_optimal_desc">Tidak ada wake-lock abnormal atau lonjakan pengosongan terdeteksi dalam 24 jam terakhir.</string>
+    <string name="drain_rate_format">%.1f %% / jam</string>
+    <string name="drain_collecting_data">N/A (Mengumpulkan data)</string>
+    <string name="sot_estimate">Estimasi Sisa SOT</string>
+    <string name="sot_hours_format">%.1f jam</string>
+
+    <!-- Feature 4: Health & Degradation -->
+    <string name="health_degradation_rate">Laju Degradasi</string>
+    <string name="health_loss_per_month">Rata-rata Penurunan per Bulan</string>
+    <string name="period_7_days">7 Hari</string>
+    <string name="period_30_days">30 Hari</string>
+    <string name="period_90_days">90 Hari</string>
+    <string name="period_6_months">6 Bulan</string>
+    <string name="period_1_year">1 Tahun</string>
+    <string name="period_all_time">Semua Waktu</string>
+    <string name="section_health_assessment">Penilaian Kesehatan Baterai</string>
+    <string name="section_degradation_trend">Tren Degradasi (Siklus &amp; Penuaan)</string>
+    <string name="section_aging_metrics">Metrik Penuaan &amp; Telemetri Ganda</string>
+    <string name="health_coulomb_calc">Dihitung dari coulomb counter perangkat keras: (%1$s / %2$s)</string>
+    <string name="legend_health_pct">Retensi Kesehatan (%)</string>
+    <string name="health_recal_optimal">Kalibrasi sensor baterai optimal. Tidak diperlukan kalibrasi pengosongan dalam.</string>
+
+    <!-- Feature 5: Thermal Analysis -->
+    <string name="thermal_current">Suhu Baterai Saat Ini</string>
+    <string name="thermal_min">Suhu Minimum</string>
+    <string name="thermal_max">Suhu Maksimum</string>
+    <string name="thermal_avg">Suhu Rata-rata</string>
+    <string name="thermal_normal">Normal</string>
+    <string name="thermal_warm">Hangat</string>
+    <string name="thermal_hot">Panas</string>
+    <string name="thermal_critical">Kritis</string>
+    <string name="thermal_highest_today">Suhu Tertinggi Hari Ini</string>
+    <string name="section_thermal_curve">Kurva Suhu Ganda (Baterai &amp; CPU)</string>
+    <string name="section_thermal_behavior">Karakteristik Suhu &amp; Batas Throttling</string>
+    <string name="thermal_kpi_battery">Suhu Baterai</string>
+    <string name="thermal_kpi_cpu">Suhu CPU</string>
+    <string name="thermal_kpi_gpu">Suhu GPU</string>
+    <string name="thermal_kpi_daily_avg">Rata-rata Harian</string>
+    <string name="legend_batt_temp">Suhu Baterai (°C)</string>
+    <string name="legend_cpu_temp">Suhu CPU (°C)</string>
+    <string name="thermal_safe_title">Kondisi Operasional: Normal / Stabil</string>
+    <string name="thermal_safe_desc">Pelepasan panas perangkat beroperasi normal dalam batas suhu standar pabrikan.</string>
+    <string name="thermal_row_status">Status Termal</string>
+    <string name="thermal_row_charge_limit">Batas Suhu Pengisian</string>
+    <string name="thermal_row_charge_limit_val">Throttle di atas 45,0 °C</string>
+    <string name="thermal_row_protect">Proteksi Perangkat Keras</string>
+    <string name="thermal_row_protect_val">Pematian Aman pada 55,0 °C</string>
+
+    <!-- Feature 6: Battery Diagnostics -->
+    <string name="diag_quick_test">Uji Baterai Cepat</string>
+    <string name="diag_advanced_test">Uji Baterai Lanjutan</string>
+    <string name="diag_voltage_test">Uji Stabilitas Tegangan</string>
+    <string name="diag_charging_test">Uji Stabilitas Pengisian</string>
+    <string name="diag_thermal_test">Uji Respons Termal</string>
+    <string name="diag_drain_test">Uji Pengosongan Baterai</string>
+    <string name="diag_status_pass">PASS</string>
+    <string name="diag_status_warning">PERINGATAN</string>
+    <string name="diag_status_fail">GAGAL</string>
+    <string name="diag_status_na">N/A</string>
+    <string name="diag_header_score">Skor Diagnostik Perangkat Keras</string>
+    <string name="diag_subtitle_tests">%1$d uji dievaluasi</string>
+    <string name="section_diag_results">Hasil Uji Diagnostik</string>
+    <string name="diag_row_measured">Terukur</string>
+    <string name="diag_row_reference">Referensi</string>
+
+    <!-- Feature 7: Data Export -->
+    <string name="export_format">Format Ekspor</string>
+    <string name="export_categories">Kategori Ekspor</string>
+    <string name="export_date_range">Rentang Tanggal</string>
+    <string name="export_button">Ekspor Data</string>
+    <string name="db_backup">Cadangkan Database</string>
+    <string name="db_restore">Pulihkan Database</string>
+    <string name="db_clear">Hapus Riwayat</string>
+    <string name="section_export_formats">Format Ekspor</string>
+    <string name="btn_export_csv">Ekspor Ringkasan (CSV)</string>
+    <string name="btn_export_json">Ekspor Laporan Lengkap (JSON)</string>
+    <string name="btn_export_diag_txt">Ekspor Laporan Diagnostik (TXT)</string>
+    <string name="btn_export_sessions_csv">Ekspor Riwayat Pengisian (CSV)</string>
+    <string name="section_db_mgmt">Manajemen Database</string>
+    <string name="db_size_label">Ukuran Database Lokal</string>
+    <string name="db_persistence_label">Mesin Penyimpanan</string>
+    <string name="db_retention_label">Retensi Data</string>
+    <string name="db_retention_val">90 Hari Bergulir</string>
+    <string name="toast_saved">Tersimpan: %1$s</string>
+    <string name="toast_export_error">Gagal mengekspor: %1$s</string>
+
+    <!-- Feature 8: Settings -->
+    <string name="settings_notif_section">Notifikasi Baterai Live (Panel Notifikasi)</string>
+    <string name="settings_notif_enable_title">Aktifkan Notifikasi Baterai Live</string>
+    <string name="settings_notif_enable_desc">Tampilkan telemetri baterai real-time pada panel notifikasi Android</string>
+    <string name="settings_notif_pct_title">Persentase Baterai (%)</string>
+    <string name="settings_notif_pct_desc">Tampilkan level persentase baterai saat ini</string>
+    <string name="settings_notif_mah_title">Sisa Kapasitas (mAh)</string>
+    <string name="settings_notif_mah_desc">Tampilkan kapasitas baterai tersisa dalam mAh</string>
+    <string name="settings_notif_current_title">Arus Konsumsi / Pengisian (mA)</string>
+    <string name="settings_notif_current_desc">Positif (+) saat mengisi, negatif (-) saat menggunakan baterai</string>
+    <string name="settings_notif_power_title">Daya Real-Time (W)</string>
+    <string name="settings_notif_power_desc">Daya aktual dalam Watt beserta arah aliran daya</string>
+    <string name="settings_notif_voltage_title">Tegangan Sel (V)</string>
+    <string name="settings_notif_voltage_desc">Tegangan sel baterai saat ini dalam Volt</string>
+    <string name="settings_notif_temp_title">Suhu Baterai &amp; Status Termal (°C)</string>
+    <string name="settings_notif_temp_desc">Suhu baterai dan klasifikasi termal (Normal / Hangat / Panas / Kritis)</string>
+    <string name="settings_notif_status_title">Status Pengisian</string>
+    <string name="settings_notif_status_desc">Tampilkan status Charging, Discharging, Full, atau Idle</string>
+    <string name="settings_notif_statusbar_icon_title">Tampilkan Ikon di Status Bar</string>
+    <string name="settings_notif_statusbar_icon_desc">Tampilkan atau sembunyikan ikon notifikasi baterai di bilah status. Kartu di panel notifikasi tetap tampil</string>
+    <string name="settings_notif_interval_title">Interval Pembaruan Telemetri</string>
+    <string name="settings_notif_interval_desc">Frekuensi pembaruan notifikasi: 1 detik (real-time), 3 detik, atau 5 detik</string>
+    <string name="settings_chart_section">Pengaturan Tampilan Grafik &amp; Analisis</string>
+    <string name="settings_chart_legend_title">Tampilkan Legend Grafik</string>
+    <string name="settings_chart_legend_desc">Tampilkan keterangan warna garis dan proyeksi</string>
+    <string name="settings_chart_proj_title">Tampilkan Proyeksi Penggunaan</string>
+    <string name="settings_chart_proj_desc">Tampilkan garis putus-putus proyeksi tren baterai</string>
+    <string name="settings_chart_range_title">Rentang Waktu Bawaan</string>
+    <string name="settings_chart_range_desc">Rentang waktu default saat pertama membuka halaman grafik</string>
+    <string name="settings_theme_section">Tampilan &amp; Tema Aplikasi</string>
+    <string name="settings_theme_mode_title">Mode Tema Antarmuka</string>
+    <string name="settings_theme_mode_desc">Perubahan tema langsung diterapkan dan disimpan secara permanen</string>
+    <string name="settings_theme_system">Ikuti Sistem</string>
+    <string name="settings_theme_dark">Mode Gelap</string>
+    <string name="settings_theme_light">Mode Terang</string>
+    <string name="settings_language_title">Bahasa / Language</string>
+    <string name="settings_language_desc">Bawaan: ikuti bahasa sistem</string>
+    <string name="settings_status_section">Status Telemetri &amp; Database</string>
+    <string name="settings_status_service">Status Layanan Telemetri</string>
+    <string name="settings_status_last_update">Pembaruan Telemetri Terakhir</string>
+    <string name="settings_status_db">Status Database Lokal</string>
+    <string name="settings_status_last_sample">Sampel Riwayat Terakhir</string>
+    <string name="settings_status_notif_perm">Izin Notifikasi Android</string>
+    <string name="settings_actions_section">Tindakan Sistem &amp; Pemantauan</string>
+    <string name="settings_btn_restart">Mulai Ulang Pemantauan &amp; Telemetri</string>
+    <string name="settings_btn_notif_settings">Buka Pengaturan Notifikasi Android</string>
+    <string name="settings_btn_battery_opt">Buka Pengaturan Optimasi Baterai</string>
+    <string name="settings_toast_restarted">Layanan pemantauan baterai berhasil dimulai ulang</string>
+    <string name="settings_toast_min_one_field">Minimal 1 item (Persentase Baterai) tetap diaktifkan</string>
+
+    <!-- About Section -->
+    <string name="about_title">Tentang Aplikasi</string>
+    <string name="about_description">Aplikasi pemantau baterai tingkat lanjut untuk Xiaomi HyperOS: telemetri real-time (arus, tegangan, daya, suhu), riwayat pengisian, analisis konsumsi &amp; termal, estimasi kesehatan baterai, diagnostik perangkat keras, notifikasi baterai live, serta ekspor data CSV/JSON/TXT.</string>
+    <string name="about_version">Versi</string>
+    <string name="about_publisher">Pembuat</string>
+    <string name="about_package">Package</string>
+    <string name="about_compatibility">Kompatibilitas</string>
+    <string name="about_device">Perangkat</string>
+    <string name="about_system">Sistem</string>
+    <string name="about_notes">Informasi penting:
+• Semua data disimpan lokal di perangkat; tidak ada data yang dikirim ke internet.
+• Modul LSPosed (scope Pusat Keamanan / com.miui.securitycenter) menambahkan pintasan di Setelan → Baterai.
+• Nilai arus, daya, dan kapasitas dibaca dari sensor sistem; keakuratan bergantung pada perangkat.
+• Agar notifikasi live stabil, nonaktifkan optimasi baterai untuk aplikasi ini.
+• Estimasi kesehatan dan proyeksi bersifat perkiraan, bukan pengukuran resmi pabrikan.</string>
+
+    <!-- Chart Time Range Labels -->
+    <string name="time_range_30m">30 Menit</string>
+    <string name="time_range_1h">1 Jam</string>
+    <string name="time_range_3h">3 Jam</string>
+    <string name="time_range_6h">6 Jam</string>
+    <string name="time_range_12h">12 Jam</string>
+    <string name="time_range_20h">20 Jam</string>
+    <string name="time_range_24h">24 Jam</string>
+    <string name="time_range_7d">7 Hari</string>
+    <string name="time_range_30d">30 Hari</string>
+    <string name="time_range_90d">90 Hari</string>
+
+    <!-- Notification Labels -->
+    <string name="notif_battery">Baterai: </string>
+    <string name="notif_consumption">Konsumsi: </string>
+    <string name="notif_voltage">Tegangan: </string>
+    <string name="notif_power">Daya: </string>
+    <string name="notif_status">Status: </string>
+    <string name="notif_temperature">Suhu: </string>
+
+    <!-- Chart View -->
+    <string name="chart_empty_title">Belum ada data riwayat tercatat</string>
+    <string name="chart_empty_desc">Data akan terakumulasi otomatis saat pemakaian</string>
+    <string name="chart_scrub_projection">(Proyeksi)</string>
+
+    <!-- Dashboard Live Statuses -->
+    <string name="temp_status_hot">Panas</string>
+    <string name="temp_status_warm">Hangat</string>
+    <string name="temp_status_normal">Normal</string>
+    <string name="power_status_flash">Flash charge</string>
+    <string name="power_status_fast">Fast charge</string>
+    <string name="power_status_charging">Charging</string>
+    <string name="power_status_discharging">Discharging</string>
+
+    <!-- General UI Elements -->
+    <string name="action_back">Kembali</string>
+    <string name="loading">Memuat...</string>
+    <string name="empty_data">Tidak ada data</string>
+    <string name="not_available">N/A</string>
+    <string name="status_service_active_fgs">Aktif (Foreground &amp; Engine)</string>
+    <string name="status_service_active_engine">Aktif (Engine Real-Time)</string>
+    <string name="status_service_active_no_notif">Aktif (Tanpa Notifikasi)</string>
+    <string name="status_service_stopped">Berhenti</string>
+    <string name="status_db_healthy">Sehat • %1$d KB (%2$d sampel)</string>
+    <string name="status_no_samples">Belum ada sampel tercatat</string>
+    <string name="status_perm_granted">Diizinkan (Aktif)</string>
+    <string name="status_perm_not_granted">Belum Diizinkan (POST_NOTIFICATIONS)</string>
+    <string name="status_perm_blocked">Diblokir di Pengaturan Sistem</string>
+</resources>

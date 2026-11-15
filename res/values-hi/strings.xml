@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hyper Battery Info</string>
+    <string name="app_subtitle">निगरानी • विश्लेषण • निदान</string>
+    <string name="module_desc">Xiaomi HyperOS के लिए उन्नत बैटरी जानकारी मॉड्यूल</string>
+    <string name="developer_name">SARGAVERSE</string>
+
+    <!-- Menu Integration in Security Center -->
+    <string name="menu_advanced_battery_info">Hyper Battery Info</string>
+
+    <!-- Dashboard Main Sections -->
+    <string name="battery_health_card_title">बैटरी स्वास्थ्य</string>
+    <string name="live_metrics_title">लाइव बैटरी मेट्रिक्स</string>
+    <string name="main_menu_title">मुख्य मेन्यू</string>
+
+    <!-- Metrics Cards -->
+    <string name="metric_temperature">तापमान</string>
+    <string name="metric_charging_power">चार्जिंग शक्ति</string>
+    <string name="metric_voltage">वोल्टेज</string>
+    <string name="metric_current">करंट</string>
+
+    <string name="status_discharging">डिस्चार्ज हो रहा है</string>
+    <string name="status_charging">चार्ज हो रहा है</string>
+    <string name="status_full">पूरी तरह चार्ज</string>
+    <string name="status_not_charging">चार्ज नहीं हो रहा</string>
+    <string name="status_unknown">अज्ञात</string>
+
+    <!-- Health Assessment -->
+    <string name="health_excellent">उत्कृष्ट</string>
+    <string name="health_good">अच्छा</string>
+    <string name="health_fair">सामान्य</string>
+    <string name="health_poor">खराब</string>
+    <string name="health_critical">गंभीर</string>
+
+    <!-- 7 Main Features -->
+    <string name="menu_overview">बैटरी अवलोकन</string>
+    <string name="menu_charging_history">चार्जिंग इतिहास</string>
+    <string name="menu_consumption_analysis">खपत विश्लेषण</string>
+    <string name="menu_health_degradation">स्वास्थ्य और गिरावट</string>
+    <string name="menu_thermal_analysis">थर्मल विश्लेषण</string>
+    <string name="menu_battery_diagnostics">बैटरी निदान</string>
+    <string name="menu_data_export">डेटा निर्यात</string>
+
+    <!-- Feature 1: Overview -->
+    <string name="overview_battery_level">वर्तमान बैटरी स्तर</string>
+    <string name="overview_charge_counter">चार्ज काउंटर</string>
+    <string name="overview_design_capacity">डिज़ाइन क्षमता</string>
+    <string name="overview_estimated_capacity">अनुमानित पूर्ण क्षमता</string>
+    <string name="overview_remaining_capacity">शेष क्षमता</string>
+    <string name="overview_capacity_loss">क्षमता हानि</string>
+    <string name="overview_technology">बैटरी तकनीक</string>
+    <string name="overview_manufacturer">निर्माता</string>
+    <string name="overview_serial">सीरियल नंबर</string>
+    <string name="overview_manufacturing_date">निर्माण तिथि</string>
+    <string name="overview_first_use_date">प्रथम उपयोग तिथि</string>
+    <string name="overview_cycle_count">चार्ज चक्र</string>
+
+    <!-- Feature 2: Charging History -->
+    <string name="charge_history_total_sessions">कुल चार्जिंग सत्र</string>
+    <string name="charge_history_sessions_today">आज के सत्र</string>
+    <string name="charge_history_avg_duration">औसत अवधि</string>
+    <string name="charge_history_avg_speed">औसत गति</string>
+    <string name="charge_history_fastest">सबसे तेज़ सत्र</string>
+    <string name="charge_history_slowest">सबसे धीमा सत्र</string>
+    <string name="charge_type_standard">मानक चार्जिंग</string>
+    <string name="charge_type_fast">फास्ट चार्जिंग</string>
+    <string name="charge_type_turbo">टर्बो चार्जिंग</string>
+    <string name="charge_type_wireless">वायरलेस चार्जिंग</string>
+
+    <!-- Feature 3: Consumption Analysis -->
+    <string name="usage_battery_left">शेष बैटरी</string>
+    <string name="usage_estimated_remaining">अनुमानित शेष समय</string>
+    <string name="usage_daily_average">दैनिक औसत उपयोग</string>
+    <string name="usage_screen_on_drain">स्क्रीन-ऑन खपत</string>
+    <string name="usage_screen_off_drain">स्क्रीन-ऑफ खपत</string>
+    <string name="usage_idle_drain">स्टैंडबाय खपत</string>
+    <string name="usage_drain_rate">डिस्चार्ज दर</string>
+
+    <!-- Feature 4: Health &amp; Degradation -->
+    <string name="health_degradation_rate">गिरावट दर</string>
+    <string name="health_loss_per_month">प्रति माह औसत हानि</string>
+    <string name="period_7_days">7 दिन</string>
+    <string name="period_30_days">30 दिन</string>
+    <string name="period_90_days">90 दिन</string>
+    <string name="period_6_months">6 महीने</string>
+    <string name="period_1_year">1 वर्ष</string>
+    <string name="period_all_time">सभी समय</string>
+
+    <!-- Feature 5: Thermal Analysis -->
+    <string name="thermal_current">वर्तमान बैटरी तापमान</string>
+    <string name="thermal_min">न्यूनतम तापमान</string>
+    <string name="thermal_max">अधिकतम तापमान</string>
+    <string name="thermal_avg">औसत तापमान</string>
+    <string name="thermal_normal">सामान्य</string>
+    <string name="thermal_warm">हल्का गर्म</string>
+    <string name="thermal_hot">गर्म</string>
+    <string name="thermal_critical">अति-गर्म</string>
+    <string name="thermal_highest_today">आज का उच्चतम</string>
+
+    <!-- Feature 6: Battery Diagnostics -->
+    <string name="diag_quick_test">त्वरित बैटरी परीक्षण</string>
+    <string name="diag_advanced_test">उन्नत हार्डवेयर निदान</string>
+    <string name="diag_voltage_test">वोल्टेज स्थिरता परीक्षण</string>
+    <string name="diag_charging_test">चार्जिंग स्थिरता परीक्षण</string>
+    <string name="diag_thermal_test">थर्मल प्रतिक्रिया परीक्षण</string>
+    <string name="diag_drain_test">बैटरी डिस्चार्ज परीक्षण</string>
+    <string name="diag_status_pass">उत्तीर्ण</string>
+    <string name="diag_status_warning">चेतावनी</string>
+    <string name="diag_status_fail">विफल</string>
+    <string name="diag_status_na">अनुपलब्ध</string>
+
+    <!-- Feature 7: Data Export -->
+    <string name="export_format">निर्यात प्रारूप</string>
+    <string name="export_categories">श्रेणियां</string>
+    <string name="export_date_range">दिनांक सीमा</string>
+    <string name="export_button">डेटा निर्यात करें</string>
+    <string name="db_backup">डेटाबेस बैकअप</string>
+    <string name="db_restore">डेटाबेस पुनर्स्थापित करें</string>
+    <string name="db_clear">इतिहास साफ़ करें</string>
+
+    <!-- General UI Elements -->
+    <string name="action_back">वापस</string>
+    <string name="loading">लोड हो रहा है...</string>
+    <string name="empty_data">कोई डेटा नहीं</string>
+    <string name="not_available">अनुपलब्ध</string>
+</resources>
