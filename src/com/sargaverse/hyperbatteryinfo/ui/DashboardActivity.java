@@ -190,12 +190,16 @@ public class DashboardActivity extends Activity {
     private BatteryChartView mActiveSubpageChart;
     private Runnable mActiveChartReloadRunnable;
 
-    // Scroll-aware live chart updates: while the subpage ScrollView is being
+    // Scroll-aware live subpage updates: while the subpage ScrollView is being
     // scrolled/flung, the 1s telemetry tick must not invalidate the chart
-    // (a full onDraw mid-fling is the main source of choppy scrolling).
-    // The latest point is held in mPendingChartPoint and flushed once idle.
+    // (a full onDraw mid-fling) nor setText() any live row (a setText() on a
+    // WRAP_CONTENT TextView triggers requestLayout() -> a full measure/layout
+    // pass of the whole ScrollView content mid-scroll). The latest chart
+    // point and the latest text of each live row are held and flushed once
+    // idle, so no value is ever lost.
     private boolean mSubpageScrolling;
     private BatteryChartView.ChartPoint mPendingChartPoint;
+    private final Map<String, String> mPendingLiveTexts = new HashMap<>();
     private final Runnable mSubpageScrollIdleRunnable = new Runnable() {
         @Override
         public void run() {
@@ -205,8 +209,19 @@ public class DashboardActivity extends Activity {
                 mPendingChartPoint = null;
                 mActiveSubpageChart.addRealtimePoint(pending);
             }
+            if (!mPendingLiveTexts.isEmpty() && mInSubpage) {
+                Map<String, String> pending = new HashMap<>(mPendingLiveTexts);
+                mPendingLiveTexts.clear();
+                for (Map.Entry<String, String> e : pending.entrySet()) {
+                    setLiveText(e.getKey(), e.getValue());
+                }
+            }
         }
     };
+
+    // Last time the Settings "Last Telemetry Update" timestamp was applied
+    // (throttled to at most once per 5 s, see updateActiveSubpageLive()).
+    private long mLastSettingsTimestampUpdateMs;
 
     // Persistent time range filters
     private long mConsumptionRangeMs = 24 * 3600 * 1000L;
@@ -1498,6 +1513,11 @@ public class DashboardActivity extends Activity {
         tVal.setTextSize(26);
         tVal.setTypeface(null, Typeface.BOLD);
         tVal.setPadding(0, dp(6), 0, dp(6));
+        // Fixed width: updated every second via setLiveText(), same reason
+        // as addLiveDetailRow (WRAP_CONTENT + changing text = requestLayout).
+        tVal.setLayoutParams(new LinearLayout.LayoutParams(
+                fixedLiveValueWidth(tVal, tVal.getText().toString()),
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         mLiveSubpageViews.put("health_assessment_header", tVal);
         card.addView(tVal);
 
@@ -2584,10 +2604,37 @@ public class DashboardActivity extends Activity {
         tvVal.setTypeface(null, Typeface.BOLD);
         tvVal.setGravity(Gravity.END);
         tvVal.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.52f));
+        // Fixed width (see fixedLiveValueWidth): with WRAP_CONTENT, every
+        // per-second setText() whose length changed triggered requestLayout()
+        // -> a full measure/layout pass of the whole subpage ScrollView.
+        tvVal.setLayoutParams(new LinearLayout.LayoutParams(
+                fixedLiveValueWidth(tvVal, value), ViewGroup.LayoutParams.WRAP_CONTENT));
         row.addView(tvVal);
 
         mLiveSubpageViews.put(key, tvVal);
         card.addView(row);
+    }
+
+    // Fixed width for a live-updating value TextView, so a per-second
+    // setText() can no longer trigger requestLayout() (WRAP_CONTENT +
+    // changing text = a full ScrollView re-measure every second while
+    // scrolling). The width is measured from the real initial text (with a
+    // small margin), floored so short initial values still have room to grow
+    // (e.g. "5%" -> "100%", "0.0 W" -> "55.0 W (Aktif)"), and capped at the
+    // pre-existing 52%-of-screen maxWidth, so values that already wrapped
+    // keep wrapping exactly as before. A literal fixed 52% width was NOT
+    // used: it would shrink the label column and wrap several labels
+    // ("Telemetry Service Status", "Last Telemetry Update", ...) to two
+    // lines, visibly changing the rows.
+    private int fixedLiveValueWidth(TextView tv, String initialValue) {
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int cap = (int) (screenW * 0.52f);
+        int floor = (int) (screenW * 0.35f);
+        int measured = 0;
+        if (initialValue != null && !initialValue.isEmpty()) {
+            measured = (int) Math.ceil(tv.getPaint().measureText(initialValue) * 1.06f) + 2;
+        }
+        return Math.min(Math.max(measured, floor), cap);
     }
 
     private void addLiveKpiText(LinearLayout parent, String key, String label, String value, int color) {
@@ -2603,6 +2650,10 @@ public class DashboardActivity extends Activity {
         tvVal.setTextSize(18);
         tvVal.setTypeface(null, Typeface.BOLD);
         tvVal.setPadding(0, dp(4), 0, 0);
+        // Fixed width, same reason as addLiveDetailRow: this value is
+        // updated every second via setLiveText().
+        tvVal.setLayoutParams(new LinearLayout.LayoutParams(
+                fixedLiveValueWidth(tvVal, value), ViewGroup.LayoutParams.WRAP_CONTENT));
         parent.addView(tvVal);
 
         mLiveSubpageViews.put(key, tvVal);
@@ -2955,7 +3006,13 @@ public class DashboardActivity extends Activity {
             setLiveText("health_cycles", data.cycleCount.toString());
         } else if (mCurrentSubpageId == R.string.menu_settings) {
             setLiveText("settings_service_status", getTelemetryServiceStatusString());
-            setLiveText("settings_last_update", getLastUpdateTimestampString());
+            // The timestamp string changes every second by construction, so
+            // without throttling it forced a layout/invalidate every tick
+            // even though nothing else on this page changes that fast.
+            if (now - mLastSettingsTimestampUpdateMs >= 5000L) {
+                mLastSettingsTimestampUpdateMs = now;
+                setLiveText("settings_last_update", getLastUpdateTimestampString());
+            }
             setLiveText("settings_db_status", getDatabaseStatusString());
             setLiveText("settings_last_sample", getLastRecordedSampleString());
             setLiveText("settings_notif_perm", getNotificationPermissionStatusString());
@@ -2985,7 +3042,7 @@ public class DashboardActivity extends Activity {
     // Adds a realtime point to the active subpage chart, unless the subpage is
     // currently being scrolled — in that case the point is held and flushed
     // once scrolling goes idle, so the tick never forces a full chart redraw
-    // mid-fling. Live texts are unaffected (they already use setLiveText).
+    // mid-fling. Live texts are held the same way by setLiveText().
     private void addChartRealtimePoint(BatteryChartView.ChartPoint point) {
         if (mActiveSubpageChart == null || point == null) return;
         if (mSubpageScrolling) {
@@ -2998,17 +3055,26 @@ public class DashboardActivity extends Activity {
     private void resetSubpageScrollState() {
         mSubpageScrolling = false;
         mPendingChartPoint = null;
+        mPendingLiveTexts.clear();
         mHandler.removeCallbacks(mSubpageScrollIdleRunnable);
     }
 
+    // Same guard as setDashboardText(): only call setText() when the text
+    // actually changed. While the subpage is being scrolled the latest text
+    // is only remembered in mPendingLiveTexts and applied once scrolling
+    // goes idle, so the 1s tick never triggers a layout/invalidate
+    // mid-scroll. No value is lost: the pending map keeps the newest text
+    // per key and the idle runnable flushes all of it.
     private void setLiveText(String key, String text) {
         TextView tv = mLiveSubpageViews.get(key);
-        if (tv != null && text != null) {
-            CharSequence current = tv.getText();
-            if (current == null || !text.contentEquals(current)) {
-                tv.setText(text);
-            }
+        if (tv == null || text == null) return;
+        CharSequence current = tv.getText();
+        if (current != null && text.contentEquals(current)) return;
+        if (mSubpageScrolling) {
+            mPendingLiveTexts.put(key, text);
+            return;
         }
+        tv.setText(text);
     }
 
     private void startAutoRefresh() {
