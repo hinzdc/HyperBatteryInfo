@@ -17,6 +17,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -188,6 +189,24 @@ public class DashboardActivity extends Activity {
     private final Map<String, TextView> mLiveSubpageViews = new HashMap<>();
     private BatteryChartView mActiveSubpageChart;
     private Runnable mActiveChartReloadRunnable;
+
+    // Scroll-aware live chart updates: while the subpage ScrollView is being
+    // scrolled/flung, the 1s telemetry tick must not invalidate the chart
+    // (a full onDraw mid-fling is the main source of choppy scrolling).
+    // The latest point is held in mPendingChartPoint and flushed once idle.
+    private boolean mSubpageScrolling;
+    private BatteryChartView.ChartPoint mPendingChartPoint;
+    private final Runnable mSubpageScrollIdleRunnable = new Runnable() {
+        @Override
+        public void run() {
+            mSubpageScrolling = false;
+            if (mPendingChartPoint != null && mActiveSubpageChart != null && mInSubpage) {
+                BatteryChartView.ChartPoint pending = mPendingChartPoint;
+                mPendingChartPoint = null;
+                mActiveSubpageChart.addRealtimePoint(pending);
+            }
+        }
+    };
 
     // Persistent time range filters
     private long mConsumptionRangeMs = 24 * 3600 * 1000L;
@@ -603,6 +622,12 @@ public class DashboardActivity extends Activity {
         mTvTemp.setTextColor(mTokens.textPrimary);
         mTvTemp.setTextSize(18);
         mTvTemp.setTypeface(null, Typeface.BOLD);
+        // Fixed width: a WRAP_CONTENT value that changes every second forces a
+        // full re-layout of the ScrollView content on each tick. MATCH_PARENT
+        // keeps the text left-aligned and identical, but setText() then only
+        // invalidates instead of re-measuring.
+        mTvTemp.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         textColTemp.addView(mTvTemp);
 
         mTvTempStatus = new TextView(this);
@@ -610,6 +635,8 @@ public class DashboardActivity extends Activity {
         mTvTempStatus.setTextColor(mTokens.accentGreen);
         mTvTempStatus.setTextSize(11);
         mTvTempStatus.setTypeface(null, Typeface.BOLD);
+        mTvTempStatus.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         textColTemp.addView(mTvTempStatus);
 
         contentTemp.addView(textColTemp);
@@ -649,6 +676,9 @@ public class DashboardActivity extends Activity {
         mTvPower.setTextColor(mTokens.textPrimary);
         mTvPower.setTextSize(18);
         mTvPower.setTypeface(null, Typeface.BOLD);
+        // Fixed width (see mTvTemp): avoids a re-layout on every 1s tick.
+        mTvPower.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         textColPower.addView(mTvPower);
 
         mTvPowerStatus = new TextView(this);
@@ -656,6 +686,8 @@ public class DashboardActivity extends Activity {
         mTvPowerStatus.setTextColor(mTokens.accentGreen);
         mTvPowerStatus.setTextSize(11);
         mTvPowerStatus.setTypeface(null, Typeface.BOLD);
+        mTvPowerStatus.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         textColPower.addView(mTvPowerStatus);
 
         contentPower.addView(textColPower);
@@ -698,6 +730,9 @@ public class DashboardActivity extends Activity {
         mTvVoltage.setTextColor(mTokens.textPrimary);
         mTvVoltage.setTextSize(18);
         mTvVoltage.setTypeface(null, Typeface.BOLD);
+        // Fixed width (see mTvTemp): avoids a re-layout on every 1s tick.
+        mTvVoltage.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         textColVolt.addView(mTvVoltage);
 
         TextView vStatus = new TextView(this);
@@ -743,6 +778,9 @@ public class DashboardActivity extends Activity {
         mTvCurrent.setTextColor(mTokens.textPrimary);
         mTvCurrent.setTextSize(18);
         mTvCurrent.setTypeface(null, Typeface.BOLD);
+        // Fixed width (see mTvTemp): avoids a re-layout on every 1s tick.
+        mTvCurrent.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         textColCurr.addView(mTvCurrent);
 
         TextView cStatus = new TextView(this);
@@ -911,6 +949,7 @@ public class DashboardActivity extends Activity {
         mLiveSubpageViews.clear();
         mActiveSubpageChart = null;
         mActiveChartReloadRunnable = null;
+        resetSubpageScrollState();
 
         if (mIvBackArrow != null) {
             mIvBackArrow.setVisibility(View.VISIBLE);
@@ -931,6 +970,22 @@ public class DashboardActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         subScroll.setVerticalScrollBarEnabled(false);
         subScroll.setClipToPadding(false);
+        // Track scrolling so the 1s telemetry tick can pause live chart redraws
+        // while the user scrolls (400 ms of no scroll/touch = idle).
+        subScroll.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+            mSubpageScrolling = true;
+            mHandler.removeCallbacks(mSubpageScrollIdleRunnable);
+            mHandler.postDelayed(mSubpageScrollIdleRunnable, 400);
+        });
+        subScroll.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                    || event.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                mSubpageScrolling = true;
+                mHandler.removeCallbacks(mSubpageScrollIdleRunnable);
+                mHandler.postDelayed(mSubpageScrollIdleRunnable, 400);
+            }
+            return false;
+        });
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -2711,6 +2766,7 @@ public class DashboardActivity extends Activity {
             mLiveSubpageViews.clear();
             mActiveSubpageChart = null;
             mActiveChartReloadRunnable = null;
+            resetSubpageScrollState();
 
             if (mIvBackArrow != null) {
                 mIvBackArrow.setVisibility(View.GONE);
@@ -2755,13 +2811,13 @@ public class DashboardActivity extends Activity {
         try {
             boolean isCharging = isBatteryCharging(data);
 
-            if (mTvHealthPct != null) mTvHealthPct.setText(data.healthPercentage.toString());
+            if (mTvHealthPct != null) setDashboardText(mTvHealthPct, data.healthPercentage.toString());
             if (mTvHealthStatus != null) {
                 if (data.isSystemHealthFallback) {
-                    mTvHealthStatus.setText(data.healthRating.value + " (BMS Fallback)");
+                    setDashboardText(mTvHealthStatus, data.healthRating.value + " (BMS Fallback)");
                     mTvHealthStatus.setTextColor(mTokens.accentOrange);
                 } else {
-                    mTvHealthStatus.setText(data.healthRating.value);
+                    setDashboardText(mTvHealthStatus, data.healthRating.value);
                     mTvHealthStatus.setTextColor(mTokens.accentGreen);
                 }
             }
@@ -2774,43 +2830,43 @@ public class DashboardActivity extends Activity {
                 if (data.hardwareBmsSoh != null && data.hardwareBmsSoh.isValid()) {
                     capText += " • BMS: " + data.hardwareBmsSoh.toString();
                 }
-                mTvCapacityInfo.setText(capText);
+                setDashboardText(mTvCapacityInfo, capText);
             }
 
-            if (mTvTemp != null) mTvTemp.setText(String.format(Locale.US, "%.1f °C", data.temperature.value));
+            if (mTvTemp != null) setDashboardText(mTvTemp, String.format(Locale.US, "%.1f °C", data.temperature.value));
             if (mTvTempStatus != null) {
                 if (data.temperature.value > 42.0) {
-                    mTvTempStatus.setText(R.string.temp_status_hot);
+                    setDashboardText(mTvTempStatus, R.string.temp_status_hot);
                     mTvTempStatus.setTextColor(mTokens.accentRed);
                 } else if (data.temperature.value > 38.0) {
-                    mTvTempStatus.setText(R.string.temp_status_warm);
+                    setDashboardText(mTvTempStatus, R.string.temp_status_warm);
                     mTvTempStatus.setTextColor(mTokens.accentOrange);
                 } else {
-                    mTvTempStatus.setText(R.string.temp_status_normal);
+                    setDashboardText(mTvTempStatus, R.string.temp_status_normal);
                     mTvTempStatus.setTextColor(mTokens.accentGreen);
                 }
             }
 
-            if (mTvPower != null) mTvPower.setText(formatSigned(data.chargingPower.value, isCharging, "%.1f W", 0.05));
+            if (mTvPower != null) setDashboardText(mTvPower, formatSigned(data.chargingPower.value, isCharging, "%.1f W", 0.05));
             if (mTvPowerStatus != null) {
                 if (isCharging) {
                     if (data.chargingPower.value >= 30.0) {
-                        mTvPowerStatus.setText(R.string.power_status_flash);
+                        setDashboardText(mTvPowerStatus, R.string.power_status_flash);
                     } else if (data.chargingPower.value >= 18.0) {
-                        mTvPowerStatus.setText(R.string.power_status_fast);
+                        setDashboardText(mTvPowerStatus, R.string.power_status_fast);
                     } else {
-                        mTvPowerStatus.setText(R.string.power_status_charging);
+                        setDashboardText(mTvPowerStatus, R.string.power_status_charging);
                     }
                     mTvPowerStatus.setTextColor(mTokens.accentGreen);
                 } else {
                     boolean full = "Full".equalsIgnoreCase(data.status.value);
-                    mTvPowerStatus.setText(full ? getString(R.string.status_full) : getString(R.string.power_status_discharging));
+                    setDashboardText(mTvPowerStatus, full ? getString(R.string.status_full) : getString(R.string.power_status_discharging));
                     mTvPowerStatus.setTextColor(mTokens.textSecondary);
                 }
             }
 
-            if (mTvVoltage != null) mTvVoltage.setText(String.format(Locale.US, "%.2f V", Math.abs(data.voltage.value)));
-            if (mTvCurrent != null) mTvCurrent.setText(formatSigned(data.currentNow.value, isCharging, "%.0f mA", 1.0));
+            if (mTvVoltage != null) setDashboardText(mTvVoltage, String.format(Locale.US, "%.2f V", Math.abs(data.voltage.value)));
+            if (mTvCurrent != null) setDashboardText(mTvCurrent, formatSigned(data.currentNow.value, isCharging, "%.0f mA", 1.0));
 
             if (mInSubpage && mCurrentSubpageId != 0) {
                 updateActiveSubpageLive(data);
@@ -2848,7 +2904,7 @@ public class DashboardActivity extends Activity {
             if (mActiveSubpageChart != null) {
                 float bT = data.temperature.isValid() && data.temperature.value != null ? data.temperature.value.floatValue() : 0f;
                 float cT = (data.cpuTemperature.isValid() && data.cpuTemperature.value != null) ? data.cpuTemperature.value.floatValue() : bT;
-                mActiveSubpageChart.addRealtimePoint(new BatteryChartView.ChartPoint(now, bT, cT, false));
+                addChartRealtimePoint(new BatteryChartView.ChartPoint(now, bT, cT, false));
             }
         } else if (mCurrentSubpageId == R.string.menu_consumption_analysis) {
             setLiveText("consume_left", data.level.toString());
@@ -2871,7 +2927,7 @@ public class DashboardActivity extends Activity {
 
             if (mActiveSubpageChart != null) {
                 float lvl = data.level.isValid() && data.level.value != null ? data.level.value.floatValue() : 0f;
-                mActiveSubpageChart.addRealtimePoint(new BatteryChartView.ChartPoint(now, lvl, 0f, false, isBatteryCharging(data)));
+                addChartRealtimePoint(new BatteryChartView.ChartPoint(now, lvl, 0f, false, isBatteryCharging(data)));
             }
         } else if (mCurrentSubpageId == R.string.menu_charging_history) {
             if (isBatteryCharging(data) && data.chargingPower.isValid() && data.chargingPower.value > 0) {
@@ -2886,7 +2942,7 @@ public class DashboardActivity extends Activity {
             if (mActiveSubpageChart != null) {
                 float pW = data.chargingPower.isValid() && data.chargingPower.value != null ? (float) Math.max(0.0, data.chargingPower.value.doubleValue()) : 0f;
                 float bT = data.temperature.isValid() && data.temperature.value != null ? data.temperature.value.floatValue() : 0f;
-                mActiveSubpageChart.addRealtimePoint(new BatteryChartView.ChartPoint(now, pW, bT, false, isBatteryCharging(data)));
+                addChartRealtimePoint(new BatteryChartView.ChartPoint(now, pW, bT, false, isBatteryCharging(data)));
             }
         } else if (mCurrentSubpageId == R.string.menu_health_degradation) {
             setLiveText("health_assessment_header", data.healthPercentage.toString() + " • " + data.healthRating.value);
@@ -2904,6 +2960,45 @@ public class DashboardActivity extends Activity {
             setLiveText("settings_last_sample", getLastRecordedSampleString());
             setLiveText("settings_notif_perm", getNotificationPermissionStatusString());
         }
+    }
+
+    // Same guard as setLiveText(): only call setText() when the text actually
+    // changed. The 1s telemetry tick calls this every second, and an unconditional
+    // setText() on a WRAP_CONTENT TextView triggers requestLayout() -> a full
+    // measure/layout pass of the whole ScrollView content on the UI thread,
+    // which is what made scrolling stutter every second.
+    private void setDashboardText(TextView tv, String text) {
+        if (tv != null && text != null) {
+            CharSequence current = tv.getText();
+            if (current == null || !text.contentEquals(current)) {
+                tv.setText(text);
+            }
+        }
+    }
+
+    private void setDashboardText(TextView tv, int resId) {
+        if (tv != null) {
+            setDashboardText(tv, getString(resId));
+        }
+    }
+
+    // Adds a realtime point to the active subpage chart, unless the subpage is
+    // currently being scrolled — in that case the point is held and flushed
+    // once scrolling goes idle, so the tick never forces a full chart redraw
+    // mid-fling. Live texts are unaffected (they already use setLiveText).
+    private void addChartRealtimePoint(BatteryChartView.ChartPoint point) {
+        if (mActiveSubpageChart == null || point == null) return;
+        if (mSubpageScrolling) {
+            mPendingChartPoint = point;
+            return;
+        }
+        mActiveSubpageChart.addRealtimePoint(point);
+    }
+
+    private void resetSubpageScrollState() {
+        mSubpageScrolling = false;
+        mPendingChartPoint = null;
+        mHandler.removeCallbacks(mSubpageScrollIdleRunnable);
     }
 
     private void setLiveText(String key, String text) {

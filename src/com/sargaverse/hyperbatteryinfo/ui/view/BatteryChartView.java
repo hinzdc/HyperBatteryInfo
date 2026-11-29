@@ -30,7 +30,9 @@ import java.util.Locale;
  * BatteryChartView - High-Performance Redesigned HyperOS Battery Telemetry & Analytical Chart.
  *
  * Performance & Architecture Optimizations:
- * - Zero per-frame memory allocation in onDraw (eliminates GC pressure and UI scroll jank).
+ * - Near-zero per-frame allocation in onDraw: paints, colors, gradients and
+ *   paths are cached/reused; only short-lived axis/scrub label strings are
+ *   formatted per frame (keeps GC pressure and UI scroll jank low).
  * - Pre-allocated, dynamically expanding primitive coordinate buffers (mXCoords, mYCoords1, mYCoords2).
  * - Reusable segment pool and cached Path / RectF objects.
  * - Thread-safe snapshot reference updated only on data mutations (setData / addRealtimePoint).
@@ -113,6 +115,33 @@ public class BatteryChartView extends View {
     private final Paint mScrubPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mScrubBadgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    // Hoisted color constants: Color.parseColor() parses strings, so calling it
+    // inside onDraw() on every frame is pure waste. Parsed once, reused forever.
+    private static final int COLOR_DISCHARGING_GREEN = Color.parseColor("#30D158");
+    private static final int COLOR_CHARGING_RED = Color.parseColor("#FF453A");
+    private static final int COLOR_TEMP_ORANGE = Color.parseColor("#FF9F0A");
+    private static final int COLOR_POWER_BLUE = Color.parseColor("#0A84FF");
+    private static final int COLOR_LABEL_DARK = Color.parseColor("#8E8E93");
+    private static final int COLOR_LABEL_LIGHT = Color.parseColor("#6C6C70");
+    private static final int COLOR_GRID_DARK = Color.parseColor("#262629");
+    private static final int COLOR_GRID_LIGHT = Color.parseColor("#E5E5EA");
+    private static final int COLOR_TICK_DARK = Color.parseColor("#636366");
+    private static final int COLOR_BADGE_DARK = Color.parseColor("#2C2C2E");
+    private static final int COLOR_SCRUB_LIGHT = Color.parseColor("#1C1C1E");
+    private static final int COLOR_BADGE_LIGHT = Color.parseColor("#3A3A3C");
+    private static final int COLOR_PURE_BLACK = Color.parseColor("#000000");
+
+    // Reused area-fill gradient: recreated only when its inputs change, never
+    // per frame (a new LinearGradient per segment per frame was a needless
+    // allocation on every chart redraw).
+    private LinearGradient mFillGradient;
+    private int mFillGradientTopColor = -1;
+    private float mFillGradientTop = -1f;
+    private float mFillGradientBottom = -1f;
+
+    // Reused single-point fill path (was `new Path()` inside onDraw).
+    private final Path mSingleFillPath = new Path();
+
     // Pre-allocated coordinate buffers (zero allocation in onDraw)
     private float[] mXCoords = new float[256];
     private float[] mYCoords1 = new float[256];
@@ -168,24 +197,24 @@ public class BatteryChartView extends View {
         mLinePaint1.setStyle(Paint.Style.STROKE);
         mLinePaint1.setStrokeCap(Paint.Cap.ROUND);
         mLinePaint1.setStrokeJoin(Paint.Join.ROUND);
-        mLinePaint1.setColor(Color.parseColor("#30D158")); // HyperOS Discharging Green
+        mLinePaint1.setColor(COLOR_DISCHARGING_GREEN); // HyperOS Discharging Green
 
         mDashedPaint.setStyle(Paint.Style.STROKE);
         mDashedPaint.setStrokeCap(Paint.Cap.ROUND);
         mDashedPaint.setStrokeJoin(Paint.Join.ROUND);
         mDashedPaint.setPathEffect(new DashPathEffect(new float[]{dp(5f), dp(4f)}, 0));
-        mDashedPaint.setColor(Color.parseColor("#30D158"));
+        mDashedPaint.setColor(COLOR_DISCHARGING_GREEN);
 
         mLinePaint2.setStyle(Paint.Style.STROKE);
         mLinePaint2.setStrokeCap(Paint.Cap.ROUND);
         mLinePaint2.setStrokeJoin(Paint.Join.ROUND);
-        mLinePaint2.setColor(Color.parseColor("#FF9F0A")); // Thermal Orange
+        mLinePaint2.setColor(COLOR_TEMP_ORANGE); // Thermal Orange
 
         mFillPaint.setStyle(Paint.Style.FILL);
 
         mScrubPaint.setStyle(Paint.Style.STROKE);
         mScrubPaint.setStrokeWidth(dp(1f));
-        mScrubPaint.setColor(Color.parseColor("#8E8E93"));
+        mScrubPaint.setColor(COLOR_LABEL_DARK);
         mScrubPaint.setPathEffect(new DashPathEffect(new float[]{dp(4f), dp(3f)}, 0));
 
         mScrubBadgePaint.setStyle(Paint.Style.FILL);
@@ -218,17 +247,17 @@ public class BatteryChartView extends View {
 
     private void applyThemeStyles() {
         if (mIsDarkTheme) {
-            mGridPaint.setColor(Color.parseColor("#262629"));
-            mTickPaint.setColor(Color.parseColor("#636366"));
-            mTextPaint.setColor(Color.parseColor("#8E8E93"));
-            mScrubPaint.setColor(Color.parseColor("#8E8E93"));
-            mScrubBadgePaint.setColor(Color.parseColor("#2C2C2E"));
+            mGridPaint.setColor(COLOR_GRID_DARK);
+            mTickPaint.setColor(COLOR_TICK_DARK);
+            mTextPaint.setColor(COLOR_LABEL_DARK);
+            mScrubPaint.setColor(COLOR_LABEL_DARK);
+            mScrubBadgePaint.setColor(COLOR_BADGE_DARK);
         } else {
-            mGridPaint.setColor(Color.parseColor("#E5E5EA"));
-            mTickPaint.setColor(Color.parseColor("#8E8E93"));
-            mTextPaint.setColor(Color.parseColor("#6C6C70"));
-            mScrubPaint.setColor(Color.parseColor("#1C1C1E"));
-            mScrubBadgePaint.setColor(Color.parseColor("#3A3A3C"));
+            mGridPaint.setColor(COLOR_GRID_LIGHT);
+            mTickPaint.setColor(COLOR_LABEL_DARK);
+            mTextPaint.setColor(COLOR_LABEL_LIGHT);
+            mScrubPaint.setColor(COLOR_SCRUB_LIGHT);
+            mScrubBadgePaint.setColor(COLOR_BADGE_LIGHT);
         }
     }
 
@@ -238,17 +267,17 @@ public class BatteryChartView extends View {
         if (mode == ChartMode.CONSUMPTION_DRAIN || mode == ChartMode.HEALTH_TREND) {
             mMinY = 0f;
             mMaxY = 100f;
-            mLinePaint1.setColor(Color.parseColor("#30D158"));
+            mLinePaint1.setColor(COLOR_DISCHARGING_GREEN);
         } else if (mode == ChartMode.CHARGING_CURVE) {
             mMinY = 0f;
             mMaxY = 67f;
-            mLinePaint1.setColor(Color.parseColor("#0A84FF")); // Power Blue
-            mLinePaint2.setColor(Color.parseColor("#FF9F0A")); // Temp Orange
+            mLinePaint1.setColor(COLOR_POWER_BLUE); // Power Blue
+            mLinePaint2.setColor(COLOR_TEMP_ORANGE); // Temp Orange
         } else if (mode == ChartMode.THERMAL_ANALYSIS) {
             mMinY = 20f;
             mMaxY = 60f;
-            mLinePaint1.setColor(Color.parseColor("#FF9F0A")); // Batt Temp
-            mLinePaint2.setColor(Color.parseColor("#FF453A")); // CPU Temp
+            mLinePaint1.setColor(COLOR_TEMP_ORANGE); // Batt Temp
+            mLinePaint2.setColor(COLOR_CHARGING_RED); // CPU Temp
         }
         invalidate();
     }
@@ -512,6 +541,21 @@ public class BatteryChartView extends View {
         }
     }
 
+    // Returns the cached area-fill gradient, recreating it only when its inputs
+    // (top color / vertical span) changed. Creating a new LinearGradient per
+    // segment on every frame was a needless per-frame allocation.
+    private Shader fillGradient(int gradTop, float top, float bottom) {
+        if (mFillGradient == null || mFillGradientTopColor != gradTop
+                || mFillGradientTop != top || mFillGradientBottom != bottom) {
+            mFillGradient = new LinearGradient(0, top, 0, bottom,
+                    gradTop, Color.TRANSPARENT, Shader.TileMode.CLAMP);
+            mFillGradientTopColor = gradTop;
+            mFillGradientTop = top;
+            mFillGradientBottom = bottom;
+        }
+        return mFillGradient;
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
@@ -535,7 +579,7 @@ public class BatteryChartView extends View {
         int gridLines = 4;
         mTextPaint.setTextAlign(Paint.Align.LEFT);
         mTextPaint.setTextSize(sp(10f));
-        mTextPaint.setColor(mIsDarkTheme ? Color.parseColor("#8E8E93") : Color.parseColor("#6C6C70"));
+        mTextPaint.setColor(mIsDarkTheme ? COLOR_LABEL_DARK : COLOR_LABEL_LIGHT);
         for (int i = 0; i <= gridLines; i++) {
             float ratio = (float) i / gridLines;
             float y = paddingTop + chartH * (1f - ratio);
@@ -560,11 +604,11 @@ public class BatteryChartView extends View {
         // Empty state check with localized resources
         if (pointsSnapshot.isEmpty()) {
             mTextPaint.setTextAlign(Paint.Align.CENTER);
-            mTextPaint.setColor(mIsDarkTheme ? Color.WHITE : Color.parseColor("#000000"));
+            mTextPaint.setColor(mIsDarkTheme ? Color.WHITE : COLOR_PURE_BLACK);
             mTextPaint.setTextSize(sp(13));
             canvas.drawText(getContext().getString(R.string.chart_empty_title), width / 2f, height / 2f - dp(6), mTextPaint);
 
-            mTextPaint.setColor(mIsDarkTheme ? Color.parseColor("#8E8E93") : Color.parseColor("#6C6C70"));
+            mTextPaint.setColor(mIsDarkTheme ? COLOR_LABEL_DARK : COLOR_LABEL_LIGHT);
             mTextPaint.setTextSize(sp(11));
             canvas.drawText(getContext().getString(R.string.chart_empty_desc), width / 2f, height / 2f + dp(14), mTextPaint);
             mTextPaint.setTextAlign(Paint.Align.LEFT);
@@ -599,16 +643,16 @@ public class BatteryChartView extends View {
             float clampedY = Math.max(0f, Math.min(1f, (pt0.value1 - mMinY) / rangeY));
             float y = paddingTop + chartH * (1f - clampedY);
             if (mShowAreaFill) {
-                Path pFill = new Path();
-                pFill.moveTo(paddingLeft, paddingTop + chartH);
-                pFill.lineTo(paddingLeft, y);
-                pFill.lineTo(width - paddingRight, y);
-                pFill.lineTo(width - paddingRight, paddingTop + chartH);
-                pFill.close();
+                mSingleFillPath.rewind();
+                mSingleFillPath.moveTo(paddingLeft, paddingTop + chartH);
+                mSingleFillPath.lineTo(paddingLeft, y);
+                mSingleFillPath.lineTo(width - paddingRight, y);
+                mSingleFillPath.lineTo(width - paddingRight, paddingTop + chartH);
+                mSingleFillPath.close();
                 int c = mLinePaint1.getColor();
                 int gradTop = Color.argb(mIsDarkTheme ? 44 : 32, Color.red(c), Color.green(c), Color.blue(c));
-                mFillPaint.setShader(new LinearGradient(0, paddingTop, 0, paddingTop + chartH, gradTop, Color.TRANSPARENT, Shader.TileMode.CLAMP));
-                canvas.drawPath(pFill, mFillPaint);
+                mFillPaint.setShader(fillGradient(gradTop, paddingTop, paddingTop + chartH));
+                canvas.drawPath(mSingleFillPath, mFillPaint);
             }
             canvas.drawLine(paddingLeft, y, width - paddingRight, y, mLinePaint1);
             canvas.drawCircle(width - paddingRight, y, dp(3f), mLinePaint1);
@@ -634,8 +678,8 @@ public class BatteryChartView extends View {
         }
 
         // 3. Build Multi-Segment State-Aware Paths
-        final int colorDischargingGreen = Color.parseColor("#30D158");
-        final int colorChargingRed = Color.parseColor("#FF453A");
+        final int colorDischargingGreen = COLOR_DISCHARGING_GREEN;
+        final int colorChargingRed = COLOR_CHARGING_RED;
         final int defaultPrimaryColor = mLinePaint1.getColor();
 
         ColoredSegment currentSeg = null;
@@ -773,8 +817,7 @@ public class BatteryChartView extends View {
             for (ColoredSegment seg : mActiveSegments) {
                 int c = seg.color;
                 int gradTop = Color.argb(mIsDarkTheme ? 44 : 32, Color.red(c), Color.green(c), Color.blue(c));
-                int gradBottom = Color.TRANSPARENT;
-                mFillPaint.setShader(new LinearGradient(0, paddingTop, 0, paddingTop + chartH, gradTop, gradBottom, Shader.TileMode.CLAMP));
+                mFillPaint.setShader(fillGradient(gradTop, paddingTop, paddingTop + chartH));
                 canvas.drawPath(seg.fillPath, mFillPaint);
             }
         }
@@ -889,7 +932,7 @@ public class BatteryChartView extends View {
 
             mTextPaint.setColor(Color.WHITE);
             canvas.drawText(badgeText, badgeX + dp(8), badgeY + dp(16), mTextPaint);
-            mTextPaint.setColor(mIsDarkTheme ? Color.parseColor("#8E8E93") : Color.parseColor("#6C6C70"));
+            mTextPaint.setColor(mIsDarkTheme ? COLOR_LABEL_DARK : COLOR_LABEL_LIGHT);
         }
     }
 
@@ -906,7 +949,7 @@ public class BatteryChartView extends View {
         int startDayOfYear = mReusableCalStart.get(Calendar.DAY_OF_YEAR);
 
         mTextPaint.setTextSize(markerCount > 5 ? sp(9.2f) : sp(10f));
-        mTextPaint.setColor(mIsDarkTheme ? Color.parseColor("#8E8E93") : Color.parseColor("#6C6C70"));
+        mTextPaint.setColor(mIsDarkTheme ? COLOR_LABEL_DARK : COLOR_LABEL_LIGHT);
         mTextPaint.setTextAlign(Paint.Align.LEFT);
 
         float axisY = paddingTop + chartH;
