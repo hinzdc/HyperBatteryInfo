@@ -11,6 +11,10 @@
 
 🌐 **Bahasa / Language:** [**English**](README.md) | [**Bahasa Indonesia**](README-ID.md)
 
+<br />
+
+<img src="Preview/com.sargaverse.hyperbatteryinfo.preview.jpg" alt="Pratinjau Hyper Battery Info" width="320" />
+
 </div>
 
 ---

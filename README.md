@@ -11,6 +11,10 @@
 
 🌐 **Language / Bahasa:** [**English**](README.md) | [**Bahasa Indonesia**](README-ID.md)
 
+<br />
+
+<img src="Preview/com.sargaverse.hyperbatteryinfo.preview.jpg" alt="Hyper Battery Info Preview" width="320" />
+
 </div>
 
 ---
