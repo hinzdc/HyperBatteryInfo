@@ -12,6 +12,8 @@ src/com/sargaverse/hyperbatteryinfo/R.java
 debug.keystore
 *.jks
 *.keystore
+sargaverse-release.properties
+keystore.properties
 test.db
 *.db
 *.db-journal

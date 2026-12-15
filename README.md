@@ -43,7 +43,7 @@ It separates calibrated HyperOS System Health from raw kernel fuel-gauge / Batte
   - **OS:** Android 17 (SDK 37) / HyperOS 4 Global (`OS4.0.3.0.XPJMIXM`)
   - **Root / Xposed Tested With:** KernelSU (`ksud`) and Vector (`zygisk_vector`)
 
-> **Important Compatibility Scope:** The Option A Security Center hook and Battery Protection integration have been validated specifically on **POCO X8 Pro / Android 17 / HyperOS 4 Global**. Universal compatibility across every Xiaomi/HyperOS device or Security Center APK revision is **not** guaranteed without device-specific verification, as HyperOS Security Center uses R8/ProGuard-obfuscated class names that can vary across ROM builds.
+> **Important Compatibility Scope:** The Security Center hook and custom Battery Protection integration have been validated specifically on **POCO X8 Pro / Android 17 / HyperOS 4 Global**. Universal compatibility across every Xiaomi/HyperOS device or Security Center APK revision is **not** guaranteed without device-specific verification, as HyperOS Security Center uses R8/ProGuard-obfuscated class names that can vary across ROM builds.
 
 ---
 
@@ -58,7 +58,7 @@ It separates calibrated HyperOS System Health from raw kernel fuel-gauge / Batte
 6. **Battery Diagnostics:** 6-point hardware health check covering capacity retention, internal resistance, voltage stability, thermal safety, cycle wear, and charging efficiency.
 7. **Data Export:** Background export of summary, diagnostics, and charging history to **CSV**, **JSON**, or **TXT**.
 
-### 2. Background Telemetry & Performance (`Phase 7.5`)
+### 2. Background Telemetry & Performance
 - **Single-Flight Repository (`BatteryDataRepository`):** Non-blocking Main Thread snapshots (`getQuickNonBlockingBatteryData()`), coalesced background acquisition (`InFlightAcquisition`), and bounded root sysfs execution with timeout isolation.
 - **Coordinated Sampling (`BatteryMonitorEngine` & `BatteryTelemetryService`):** Eliminates Main Thread root/database calls, serializes atomic WAL database transactions (`recordTelemetrySampleAtomically`), prevents notification resurrection races (`sNotificationGeneration`), and preserves idempotent charging session tracking across `BatteryEventReceiver` (`goAsync()` watchdog) and 15-minute persisted `TelemetryJobService`.
 - **Smooth UI Scrolling:** Fixed-width live values and scroll-aware chart updates prevent list/page stutter.
@@ -72,7 +72,7 @@ It separates calibrated HyperOS System Health from raw kernel fuel-gauge / Batte
 
 ---
 
-## Native HyperOS Battery Protection Integration (Option A)
+## Native HyperOS Battery Protection Integration
 
 When the optional Xposed module is enabled and scoped to `com.miui.securitycenter`, HBI enhances the native **Security Center → Battery Protection** screen:
 
@@ -148,9 +148,9 @@ build.bat
 ## Version History / Changelog
 
 ### `v2.1.0` (`versionCode 3`)
-- **Custom Stop Charging At (`50%–95%`)** in native Security Center Battery Protection with Option A `IMiCharge` HAL verification, `.hbi_nav_slot_owner` ownership tracking, native `80%` fallback, and Mode 0/1/2 support.
-- **Phase 8 Safety Hardening:** `HighTempProtectManager`, `CameraHandleProtectManager`, and `LongTimeChargeProtectManager` native 80% safety overrides (`ThreadLocal` depth + class guards), Mode 1 HAL failure rollback without forcing Mode 2, and `NavigationChargeProtectManager` direct + nested (`$a`/`$1`) conflict protection.
-- **Phase 7.5 Background Telemetry Migration:** Single-flight repository coalescing, bounded root I/O timeout isolation, atomic WAL writes, idempotent broadcast/session handling, and notification generation lock.
+- **Custom Stop Charging At (`50%–95%`)** in native Security Center Battery Protection with `IMiCharge` HAL verification, `.hbi_nav_slot_owner` ownership tracking, native `80%` fallback, and Mode 0/1/2 support.
+- **Safety Override & Rollback Hardening:** `HighTempProtectManager`, `CameraHandleProtectManager`, and `LongTimeChargeProtectManager` native 80% safety overrides (`ThreadLocal` depth + class guards), Mode 1 HAL failure rollback without forcing Mode 2, and `NavigationChargeProtectManager` direct + nested (`$a`/`$1`) conflict protection.
+- **Background Telemetry Architecture:** Single-flight repository coalescing, bounded root I/O timeout isolation, atomic WAL writes, idempotent broadcast/session handling, and notification generation lock.
 - **First-Run Setup Wizard:** Generic root authorization (`su -c id`), Android 13+ notification permission flow, 5-state Xposed detection with live Security Center heartbeat, responsive button wrapping, `90%` safe-height inset dialog bounds, and silent Security Center stop without opening its UI.
 - **Production Release Signing:** Dedicated SARGAVERSE release keystore integration across build scripts.
 

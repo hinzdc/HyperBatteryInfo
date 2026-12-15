@@ -43,7 +43,7 @@ Aplikasi ini memisahkan kesehatan baterai sistem HyperOS yang telah dikalibrasi 
   - **OS:** Android 17 (SDK 37) / HyperOS 4 Global (`OS4.0.3.0.XPJMIXM`)
   - **Root / Xposed Teruji:** KernelSU (`ksud`) dan Vector (`zygisk_vector`)
 
-> **Batasan Kompatibilitas Penting:** Integrasi hook Pusat Keamanan (Option A) telah divalidasi secara khusus pada **POCO X8 Pro / Android 17 / HyperOS 4 Global**. Kompatibilitas universal di semua perangkat atau versi APK Pusat Keamanan HyperOS **tidak** dijamin tanpa pengujian ulang, karena nama kelas terobfuskasi R8/ProGuard dapat berubah pada pembaruan OTA ROM.
+> **Batasan Kompatibilitas Penting:** Integrasi hook Pusat Keamanan dan Perlindungan Baterai kustom telah divalidasi secara khusus pada **POCO X8 Pro / Android 17 / HyperOS 4 Global**. Kompatibilitas universal di semua perangkat atau versi APK Pusat Keamanan HyperOS **tidak** dijamin tanpa pengujian ulang, karena nama kelas terobfuskasi R8/ProGuard dapat berubah pada pembaruan OTA ROM.
 
 ---
 
@@ -58,7 +58,7 @@ Aplikasi ini memisahkan kesehatan baterai sistem HyperOS yang telah dikalibrasi 
 6. **Diagnostik Baterai:** Pemeriksaan otomatis 6 titik (retensi kapasitas, resistansi internal, stabilitas tegangan, keamanan termal, keausan siklus, dan efisiensi pengisian).
 7. **Ekspor Data:** Ekspor laporan ringkasan, diagnostik, dan histori pengisian ke **CSV**, **JSON**, atau **TXT** di thread latar belakang.
 
-### 2. Telemetri Latar Belakang & Performa (`Phase 7.5`)
+### 2. Telemetri Latar Belakang & Performa
 - **Single-Flight Repository (`BatteryDataRepository`):** Snapshot non-blocking di Main Thread (`getQuickNonBlockingBatteryData()`), coalescing akuisisi paralel (`InFlightAcquisition`), dan isolasi timeout eksekusi root sysfs.
 - **Sampling Terkoordinasi (`BatteryMonitorEngine` & `BatteryTelemetryService`):** Meniadakan panggilan root/database di Main Thread, transaksi SQLite WAL atomik (`recordTelemetrySampleAtomically`), sinkronisasi pembatalan notifikasi (`sNotificationGeneration`), serta idempotensi broadcast pengisian (`BatteryEventReceiver` + `TelemetryJobService` 15 menit).
 - **Scroll Halus:** Nilai lebar tetap dan pembaruan grafik sadar-scroll mencegah *stutter* saat menggulir.
@@ -72,7 +72,7 @@ Aplikasi ini memisahkan kesehatan baterai sistem HyperOS yang telah dikalibrasi 
 
 ---
 
-## Integrasi Perlindungan Baterai Pusat Keamanan HyperOS (Option A)
+## Integrasi Perlindungan Baterai Pusat Keamanan HyperOS
 
 Saat modul Xposed opsional aktif dengan scope `com.miui.securitycenter`:
 
