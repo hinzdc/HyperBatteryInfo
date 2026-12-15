@@ -229,7 +229,9 @@ public class DashboardActivity extends Activity {
     private long mThermalRangeMs = 3600 * 1000L;
     private long mHealthRangeMs = 30 * 86400 * 1000L;
 
+    private static final int REQ_POST_NOTIFICATIONS = 2041;
     private int mBottomSafeInset = 0;
+    private SetupWizardDialog mSetupWizardDialog;
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -266,6 +268,10 @@ public class DashboardActivity extends Activity {
             }
         } else {
             handleIncomingIntent(getIntent());
+        }
+
+        if (!AppSettingsManager.getInstance(this).isSetupWizardCompleted()) {
+            showSetupWizard(true);
         }
     }
 
@@ -394,6 +400,9 @@ public class DashboardActivity extends Activity {
             mActiveChartReloadRunnable.run();
         }
         BatteryMonitorEngine.getInstance(this).setTelemetryListener(this::applyTelemetryDataToUi);
+        if (mSetupWizardDialog != null && mSetupWizardDialog.isShowing()) {
+            mSetupWizardDialog.refreshAsync(false);
+        }
     }
 
     @Override
@@ -401,6 +410,69 @@ public class DashboardActivity extends Activity {
         super.onPause();
         BatteryMonitorEngine.getInstance(this).setTelemetryListener(null);
         stopAutoRefresh();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (mSetupWizardDialog != null) {
+            mSetupWizardDialog.dismissIfShowing();
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_POST_NOTIFICATIONS) {
+            if (mSetupWizardDialog != null && mSetupWizardDialog.isShowing()) {
+                mSetupWizardDialog.refreshAsync(false);
+            }
+            if (AppSettingsManager.getInstance(this).isLiveNotificationEnabled()) {
+                BatteryTelemetryService.startServiceSafely(this);
+            }
+            if (mInSubpage && mCurrentSubpageId == R.string.menu_settings) {
+                setLiveText("settings_notif_perm", getNotificationPermissionStatusString());
+            }
+        }
+    }
+
+    private void showSetupWizard(boolean firstRunMode) {
+        if (mSetupWizardDialog != null && mSetupWizardDialog.isShowing()) {
+            mSetupWizardDialog.refreshAsync(false);
+            return;
+        }
+        mSetupWizardDialog = new SetupWizardDialog(
+                this,
+                mTokens,
+                sBgExecutor,
+                firstRunMode,
+                new SetupWizardDialog.HostCallbacks() {
+                    @Override
+                    public void onRequestNotificationPermission() {
+                        AppSettingsManager.getInstance(DashboardActivity.this).setNotifPermAsked(true);
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_POST_NOTIFICATIONS);
+                        } else {
+                            openAndroidNotificationSettings();
+                        }
+                    }
+
+                    @Override
+                    public void onOpenNotificationSettings() {
+                        openAndroidNotificationSettings();
+                    }
+
+                    @Override
+                    public void onWizardCompleted() {
+                        BatteryTelemetryService.startServiceSafely(DashboardActivity.this);
+                        refreshData();
+                        if (mInSubpage && mCurrentSubpageId == R.string.menu_settings) {
+                            setLiveText("settings_notif_perm", getNotificationPermissionStatusString());
+                        }
+                    }
+                }
+        );
+        mSetupWizardDialog.show();
     }
 
     private void setupViews() {
@@ -1006,7 +1078,7 @@ public class DashboardActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(8), dp(16), mBottomSafeInset + dp(40));
 
-        BatteryDataRepository.ComprehensiveBatteryData data = BatteryDataRepository.getInstance(this).getBatteryData();
+        BatteryDataRepository.ComprehensiveBatteryData data = BatteryDataRepository.getInstance(this).getQuickNonBlockingBatteryData();
 
         scheduleBackgroundStatsUpdate();
 
@@ -1052,11 +1124,11 @@ public class DashboardActivity extends Activity {
                 mCachedLastSnapshotTs = db.getLastSnapshotTimestamp();
                 mCachedDbSize = db.getDatabaseSize(DashboardActivity.this);
                 mCachedDbCount = db.getTotalSnapshotCount();
+                final BatteryDataRepository.ComprehensiveBatteryData cur =
+                        BatteryDataRepository.getInstance(DashboardActivity.this).getBatteryData();
 
                 mHandler.post(() -> {
                     if (!isFinishing() && !isDestroyed()) {
-                        BatteryDataRepository.ComprehensiveBatteryData cur =
-                                BatteryDataRepository.getInstance(DashboardActivity.this).getBatteryData();
                         if (cur != null && mInSubpage) {
                             updateActiveSubpageLive(cur);
                         }
@@ -1747,7 +1819,24 @@ public class DashboardActivity extends Activity {
 
     // --- Subpage 6: Battery Diagnostics ---
     private void buildDiagnosticsPage(LinearLayout parent, BatteryDataRepository.ComprehensiveBatteryData data) {
-        BatteryDiagnosticsEngine.FullDiagnosticResult diag = BatteryDiagnosticsEngine.runDiagnostics(this);
+        final LinearLayout diagHost = new LinearLayout(this);
+        diagHost.setOrientation(LinearLayout.VERTICAL);
+        parent.addView(diagHost);
+
+        sBgExecutor.execute(() -> {
+            final BatteryDiagnosticsEngine.FullDiagnosticResult diag =
+                    BatteryDiagnosticsEngine.runDiagnostics(DashboardActivity.this);
+            mHandler.post(() -> {
+                if (mCurrentSubpageId == R.string.menu_battery_diagnostics && !isFinishing() && !isDestroyed()) {
+                    diagHost.removeAllViews();
+                    renderDiagnosticsResult(diagHost, diag);
+                }
+            });
+        });
+    }
+
+    private void renderDiagnosticsResult(LinearLayout parent, BatteryDiagnosticsEngine.FullDiagnosticResult diag) {
+        if (diag == null) return;
 
         LinearLayout cardSummary = createCardLayout();
         cardSummary.setPadding(dp(20), dp(18), dp(20), dp(18));
@@ -2202,6 +2291,11 @@ public class DashboardActivity extends Activity {
         TextView btnBatteryOpt = createSecondaryButton(getString(R.string.settings_btn_battery_opt));
         btnBatteryOpt.setOnClickListener(v -> openBatteryOptimizationSettings());
         actionsCard.addView(btnBatteryOpt);
+        addSpacing(actionsCard, dp(12));
+
+        TextView btnSetupWizard = createSecondaryButton(getString(R.string.settings_btn_setup_wizard));
+        btnSetupWizard.setOnClickListener(v -> showSetupWizard(false));
+        actionsCard.addView(btnSetupWizard);
         parent.addView(actionsCard);
 
         buildAboutSection(parent);

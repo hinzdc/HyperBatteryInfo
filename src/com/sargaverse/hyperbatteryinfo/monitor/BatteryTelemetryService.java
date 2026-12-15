@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.Looper;
 
 import com.sargaverse.hyperbatteryinfo.R;
 import com.sargaverse.hyperbatteryinfo.data.AppSettingsManager;
@@ -21,6 +22,9 @@ import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Centralized Battery Telemetry & Live Notification Service.
@@ -35,8 +39,29 @@ public class BatteryTelemetryService extends Service {
     public static final int NOTIFICATION_ID = 1042;
     public static final String EXTRA_OPEN_SETTINGS = "extra_open_settings";
 
-    private static boolean sServiceRunning = false;
-    private static long sLastNotificationPostTime = 0L;
+    private static volatile boolean sServiceRunning = false;
+    private static volatile long sLastNotificationPostTime = 0L;
+
+    // Small critical section strictly protecting generation check + nm.notify/nm.cancel atomicity.
+    private static final Object sNotificationLock = new Object();
+    private static long sNotificationGeneration = 0L;
+    private static boolean sHasActiveNotification = false;
+    private static final AtomicLong sSuppressedStaleNotifications = new AtomicLong(0);
+    private static final ExecutorService sNotifExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "HBI-NotifWorker");
+        t.setDaemon(true);
+        return t;
+    });
+
+    public static long getCurrentNotificationGeneration() {
+        synchronized (sNotificationLock) {
+            return sNotificationGeneration;
+        }
+    }
+
+    public static long getSuppressedStaleNotificationCount() {
+        return sSuppressedStaleNotifications.get();
+    }
 
     public static boolean isServiceRunning() {
         return sServiceRunning;
@@ -66,7 +91,7 @@ public class BatteryTelemetryService extends Service {
                     appCtx.startForegroundService(serviceIntent);
                 }
             } catch (Throwable ignored) {
-                updateLiveNotificationNow(appCtx, BatteryDataRepository.getInstance(appCtx).getBatteryData(), true);
+                updateLiveNotificationNow(appCtx, null, true);
             }
         }
     }
@@ -74,41 +99,67 @@ public class BatteryTelemetryService extends Service {
     public static void stopLiveNotificationService(Context context) {
         if (context == null) return;
         Context appCtx = context.getApplicationContext();
+        cancelLiveNotification(appCtx);
         try {
             appCtx.stopService(new Intent(appCtx, BatteryTelemetryService.class));
         } catch (Throwable ignored) {}
-        cancelLiveNotification(appCtx);
     }
 
     public static void cancelLiveNotification(Context context) {
         if (context == null) return;
-        try {
-            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) {
-                nm.cancel(NOTIFICATION_ID);
-            }
-        } catch (Throwable ignored) {}
+        Context appCtx = context.getApplicationContext();
+        synchronized (sNotificationLock) {
+            sNotificationGeneration++;
+            sHasActiveNotification = false;
+            try {
+                NotificationManager nm = (NotificationManager) appCtx.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    nm.cancel(NOTIFICATION_ID);
+                }
+            } catch (Throwable ignored) {}
+        }
     }
 
     /**
      * Build and dispatch the live battery notification if enabled and interval threshold is met.
+     * Heavy work (data acquisition and notification construction) runs outside sNotificationLock;
+     * only the final generation validation and nm.notify() execute inside the critical section.
      */
     public static void updateLiveNotificationNow(Context context,
                                                  BatteryDataRepository.ComprehensiveBatteryData data,
                                                  boolean forceUpdate) {
         if (context == null) return;
-        Context appCtx = context.getApplicationContext();
-        AppSettingsManager prefs = AppSettingsManager.getInstance(appCtx);
-
-        if (!prefs.isLiveNotificationEnabled()) {
-            cancelLiveNotification(appCtx);
+        final Context appCtx = context.getApplicationContext();
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            sNotifExecutor.execute(() -> updateLiveNotificationInternal(appCtx, data, forceUpdate));
             return;
         }
+        updateLiveNotificationInternal(appCtx, data, forceUpdate);
+    }
 
-        long now = System.currentTimeMillis();
-        long intervalMs = prefs.getNotifUpdateIntervalMs();
-        if (!forceUpdate && (now - sLastNotificationPostTime) < (intervalMs - 120L)) {
-            return;
+    private static void updateLiveNotificationInternal(Context appCtx,
+                                                     BatteryDataRepository.ComprehensiveBatteryData data,
+                                                     boolean forceUpdate) {
+        AppSettingsManager prefs = AppSettingsManager.getInstance(appCtx);
+        final long capturedGen;
+        synchronized (sNotificationLock) {
+            if (!prefs.isLiveNotificationEnabled()) {
+                if (sHasActiveNotification) {
+                    sNotificationGeneration++;
+                    sHasActiveNotification = false;
+                    try {
+                        NotificationManager nm = (NotificationManager) appCtx.getSystemService(Context.NOTIFICATION_SERVICE);
+                        if (nm != null) nm.cancel(NOTIFICATION_ID);
+                    } catch (Throwable ignored) {}
+                }
+                return;
+            }
+            long now = System.currentTimeMillis();
+            long intervalMs = prefs.getNotifUpdateIntervalMs();
+            if (!forceUpdate && (now - sLastNotificationPostTime) < (intervalMs - 120L)) {
+                return;
+            }
+            capturedGen = sNotificationGeneration;
         }
 
         if (data == null) {
@@ -121,11 +172,17 @@ public class BatteryTelemetryService extends Service {
             Notification notification = buildLiveNotification(appCtx, data, prefs);
             if (notification == null) return;
 
-            NotificationManager nm = (NotificationManager) appCtx.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) {
-                nm.notify(NOTIFICATION_ID, notification);
-                sLastNotificationPostTime = now;
-                android.util.Log.i("BatteryTelemetryService", "nm.notify called successfully with id=" + NOTIFICATION_ID + " iconStatus=" + prefs.isNotifShowStatusBarIcon());
+            synchronized (sNotificationLock) {
+                if (!prefs.isLiveNotificationEnabled() || capturedGen != sNotificationGeneration) {
+                    sSuppressedStaleNotifications.incrementAndGet();
+                    return;
+                }
+                NotificationManager nm = (NotificationManager) appCtx.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    nm.notify(NOTIFICATION_ID, notification);
+                    sHasActiveNotification = true;
+                    sLastNotificationPostTime = System.currentTimeMillis();
+                }
             }
         } catch (Throwable t) {
             android.util.Log.e("BatteryTelemetryService", "Error in updateLiveNotificationNow", t);
@@ -388,6 +445,8 @@ public class BatteryTelemetryService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         sServiceRunning = true;
+        // Promptly satisfy startForeground() before deciding whether to stop, preventing ForegroundServiceDidNotStartInTimeException.
+        promoteToForegroundSafely();
         if (!AppSettingsManager.getInstance(this).isLiveNotificationEnabled()) {
             try {
                 stopForeground(true);
@@ -396,23 +455,24 @@ public class BatteryTelemetryService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        promoteToForegroundSafely();
         BatteryMonitorEngine engine = BatteryMonitorEngine.getInstance(this);
         engine.ensurePeriodicSamplingActive();
         if (intent != null && intent.getAction() != null) {
             engine.handleExternalEvent(intent);
         }
+        // Trigger background full-telemetry notification refresh without blocking onCreate/onStartCommand.
+        updateLiveNotificationNow(this, null, true);
         return START_STICKY;
     }
 
     private void promoteToForegroundSafely() {
         try {
             AppSettingsManager prefs = AppSettingsManager.getInstance(this);
-            if (!prefs.isLiveNotificationEnabled()) return;
-
             ensureNotificationChannel(this);
+            // Non-blocking snapshot only: initial startForeground() must post promptly and never block on root I/O
+            // or be suppressed by the ordinary cancellation generation guard.
             BatteryDataRepository.ComprehensiveBatteryData data =
-                    BatteryDataRepository.getInstance(this).getBatteryData();
+                    BatteryDataRepository.getInstance(this).getQuickNonBlockingBatteryData();
             Notification notification = buildLiveNotification(this, data, prefs);
             if (notification == null) return;
 
@@ -421,10 +481,11 @@ public class BatteryTelemetryService extends Service {
             } else {
                 startForeground(NOTIFICATION_ID, notification);
             }
+            synchronized (sNotificationLock) {
+                sHasActiveNotification = true;
+            }
             sLastNotificationPostTime = System.currentTimeMillis();
-        } catch (Throwable ignored) {
-            updateLiveNotificationNow(this, BatteryDataRepository.getInstance(this).getBatteryData(), true);
-        }
+        } catch (Throwable ignored) {}
     }
 
     @Override

@@ -5,9 +5,11 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import android.os.Looper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class BatteryDatabase extends SQLiteOpenHelper {
 
@@ -25,6 +27,17 @@ public class BatteryDatabase extends SQLiteOpenHelper {
 
     public BatteryDatabase(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
+        try {
+            setWriteAheadLoggingEnabled(true);
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void onConfigure(SQLiteDatabase db) {
+        super.onConfigure(db);
+        try {
+            db.enableWriteAheadLogging();
+        } catch (Throwable ignored) {}
     }
 
     @Override
@@ -179,45 +192,151 @@ public class BatteryDatabase extends SQLiteOpenHelper {
         }
     }
 
+    private final Object mWriteLock = new Object();
     private long mLastSnapshotTimestamp = 0;
+    private long mLastUsageTimestamp = 0;
+    private long mLastThermalTimestamp = 0;
     private long mLastHealthTimestamp = 0;
     private int mLastHealthPct = -1;
 
-    public synchronized void insertSnapshot(long timestamp, int level, double temp, double cpuTemp, double gpuTemp, double volt, double curr, double power, boolean isCharging) {
-        if (timestamp <= 0 || Double.isNaN(temp) || Double.isInfinite(temp)) return;
-        // Prevent duplicate timestamp rows (Δt < 500ms)
-        if (Math.abs(timestamp - mLastSnapshotTimestamp) < 500) return;
-        mLastSnapshotTimestamp = timestamp;
+    private final AtomicLong mMainThreadDbOps = new AtomicLong(0);
+    private final AtomicLong mTotalWriteOps = new AtomicLong(0);
+    private final AtomicLong mTotalReadOps = new AtomicLong(0);
 
-        try {
-            SQLiteDatabase db = getWritableDatabase();
-            ContentValues cv = new ContentValues();
-            cv.put("timestamp", timestamp);
-            cv.put("level", level);
-            cv.put("temp", temp);
-            cv.put("cpu_temp", cpuTemp > 5.0 ? cpuTemp : (temp > 0 ? temp + 3.5 : 0.0));
-            cv.put("gpu_temp", gpuTemp > 5.0 ? gpuTemp : (temp > 0 ? temp + 2.0 : 0.0));
-            cv.put("voltage", volt);
-            cv.put("current", curr);
-            cv.put("power", power);
-            cv.put("is_charging", isCharging ? 1 : 0);
-            db.insert("BatterySnapshots", null, cv);
-        } catch (Throwable t) {
-            android.util.Log.e("HyperBatteryInfo", "Error in insertSnapshot: " + t.getMessage(), t);
+    private void recordThreadCheck(boolean isWrite) {
+        if (isWrite) {
+            mTotalWriteOps.incrementAndGet();
+        } else {
+            mTotalReadOps.incrementAndGet();
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            mMainThreadDbOps.incrementAndGet();
         }
     }
 
-    public synchronized void insertSnapshot(long timestamp, int level, double temp, double volt, double curr, double power) {
+    public long getMainThreadDbOpsCount() {
+        return mMainThreadDbOps.get();
+    }
+
+    public long getTotalWriteOpsCount() {
+        return mTotalWriteOps.get();
+    }
+
+    public long getTotalReadOpsCount() {
+        return mTotalReadOps.get();
+    }
+
+    public void resetDiagnosticsCounters() {
+        mMainThreadDbOps.set(0);
+        mTotalWriteOps.set(0);
+        mTotalReadOps.set(0);
+    }
+
+    public void insertSnapshot(long timestamp, int level, double temp, double cpuTemp, double gpuTemp, double volt, double curr, double power, boolean isCharging) {
+        if (timestamp <= 0 || Double.isNaN(temp) || Double.isInfinite(temp)) return;
+        recordThreadCheck(true);
+        synchronized (mWriteLock) {
+            // Prevent duplicate timestamp rows (Δt < 500ms)
+            if (Math.abs(timestamp - mLastSnapshotTimestamp) < 500) return;
+            mLastSnapshotTimestamp = timestamp;
+
+            try {
+                SQLiteDatabase db = getWritableDatabase();
+                ContentValues cv = new ContentValues();
+                cv.put("timestamp", timestamp);
+                cv.put("level", level);
+                cv.put("temp", temp);
+                cv.put("cpu_temp", cpuTemp > 5.0 ? cpuTemp : (temp > 0 ? temp + 3.5 : 0.0));
+                cv.put("gpu_temp", gpuTemp > 5.0 ? gpuTemp : (temp > 0 ? temp + 2.0 : 0.0));
+                cv.put("voltage", volt);
+                cv.put("current", curr);
+                cv.put("power", power);
+                cv.put("is_charging", isCharging ? 1 : 0);
+                db.insert("BatterySnapshots", null, cv);
+            } catch (Throwable t) {
+                android.util.Log.e("HyperBatteryInfo", "Error in insertSnapshot: " + t.getMessage(), t);
+            }
+        }
+    }
+
+    public void insertSnapshot(long timestamp, int level, double temp, double volt, double curr, double power) {
         insertSnapshot(timestamp, level, temp, 0.0, 0.0, volt, curr, power, false);
+    }
+
+    /**
+     * Persist a coordinated telemetry sample atomically in one SQLite transaction.
+     */
+    public void recordTelemetrySampleAtomically(long timestamp, int level, double temp, double cpuTemp, double gpuTemp,
+                                              double volt, double curr, double power, boolean isCharging,
+                                              int healthPct, int estCapacity, int cycleCount, int capacityLoss) {
+        if (timestamp <= 0 || Double.isNaN(temp) || Double.isInfinite(temp)) return;
+        recordThreadCheck(true);
+        synchronized (mWriteLock) {
+            if (Math.abs(timestamp - mLastSnapshotTimestamp) < 500) return;
+            mLastSnapshotTimestamp = timestamp;
+            mLastUsageTimestamp = timestamp;
+            mLastThermalTimestamp = timestamp;
+
+            SQLiteDatabase db = getWritableDatabase();
+            db.beginTransactionNonExclusive();
+            try {
+                ContentValues snapCv = new ContentValues();
+                snapCv.put("timestamp", timestamp);
+                snapCv.put("level", level);
+                snapCv.put("temp", temp);
+                snapCv.put("cpu_temp", cpuTemp > 5.0 ? cpuTemp : (temp > 0 ? temp + 3.5 : 0.0));
+                snapCv.put("gpu_temp", gpuTemp > 5.0 ? gpuTemp : (temp > 0 ? temp + 2.0 : 0.0));
+                snapCv.put("voltage", volt);
+                snapCv.put("current", curr);
+                snapCv.put("power", power);
+                snapCv.put("is_charging", isCharging ? 1 : 0);
+                db.insert("BatterySnapshots", null, snapCv);
+
+                ContentValues usageCv = new ContentValues();
+                usageCv.put("timestamp", timestamp);
+                usageCv.put("level", level);
+                usageCv.put("is_charging", isCharging ? 1 : 0);
+                db.insert("BatteryUsageHistory", null, usageCv);
+
+                ContentValues thermCv = new ContentValues();
+                thermCv.put("timestamp", timestamp);
+                thermCv.put("batt_temp", temp);
+                thermCv.put("cpu_temp", cpuTemp);
+                thermCv.put("gpu_temp", gpuTemp);
+                thermCv.put("event_type", isCharging ? "CHARGING" : "DISCHARGING");
+                db.insert("ThermalHistory", null, thermCv);
+
+                if (healthPct > 0 && (healthPct != mLastHealthPct || Math.abs(timestamp - mLastHealthTimestamp) >= 5 * 60 * 1000L)) {
+                    mLastHealthTimestamp = timestamp;
+                    mLastHealthPct = healthPct;
+                    ContentValues healthCv = new ContentValues();
+                    healthCv.put("timestamp", timestamp);
+                    healthCv.put("health_pct", healthPct);
+                    healthCv.put("est_capacity", estCapacity);
+                    healthCv.put("cycle_count", cycleCount);
+                    healthCv.put("capacity_loss", capacityLoss);
+                    db.insert("HealthHistory", null, healthCv);
+                }
+
+                db.setTransactionSuccessful();
+            } catch (Throwable t) {
+                android.util.Log.e("HyperBatteryInfo", "Error in recordTelemetrySampleAtomically: " + t.getMessage(), t);
+            } finally {
+                try {
+                    db.endTransaction();
+                } catch (Throwable ignored) {}
+            }
+        }
     }
 
     /**
      * Fetch historical battery snapshots with adaptive peak-preserving downsampling.
      * Keeps min, max, average, and timestamp so temperature spikes and power surges are fully preserved.
      */
-    public synchronized List<SnapshotRecord> getSnapshots(long startTime, long endTime, int maxPoints) {
+    public List<SnapshotRecord> getSnapshots(long startTime, long endTime, int maxPoints) {
         List<SnapshotRecord> list = new ArrayList<>();
         if (endTime <= startTime) return list;
+        recordThreadCheck(false);
         long duration = endTime - startTime;
 
         try {
@@ -332,89 +451,122 @@ public class BatteryDatabase extends SQLiteOpenHelper {
         return list;
     }
 
-    public synchronized void insertChargingSession(String date, long startTime, long endTime, long durationMs,
-                                                   int startLevel, int endLevel, double avgTemp, double maxTemp,
-                                                   double avgVolt, double avgCurr, double maxPower,
-                                                   String chargeType, double energyAdded) {
-        SQLiteDatabase db = getWritableDatabase();
-        ContentValues cv = new ContentValues();
-        cv.put("date", date);
-        cv.put("start_time", startTime);
-        cv.put("end_time", endTime);
-        cv.put("duration_ms", durationMs);
-        cv.put("start_level", startLevel);
-        cv.put("end_level", endLevel);
-        cv.put("avg_temp", avgTemp);
-        cv.put("max_temp", maxTemp);
-        cv.put("avg_volt", avgVolt);
-        cv.put("avg_curr", avgCurr);
-        cv.put("max_power", maxPower);
-        cv.put("charge_type", chargeType);
-        cv.put("energy_added", energyAdded);
-        db.insert("ChargingSessions", null, cv);
-    }
+    public void insertChargingSession(String date, long startTime, long endTime, long durationMs,
+                                      int startLevel, int endLevel, double avgTemp, double maxTemp,
+                                      double avgVolt, double avgCurr, double maxPower,
+                                      String chargeType, double energyAdded) {
+        recordThreadCheck(true);
+        synchronized (mWriteLock) {
+            SQLiteDatabase db = getWritableDatabase();
+            try (Cursor dup = db.rawQuery(
+                    "SELECT COUNT(*) FROM ChargingSessions WHERE start_time = ? AND end_time = ?",
+                    new String[]{String.valueOf(startTime), String.valueOf(endTime)})) {
+                if (dup != null && dup.moveToFirst() && dup.getInt(0) > 0) {
+                    return;
+                }
+            } catch (Throwable ignored) {}
 
-    public synchronized void recordUsagePoint(long timestamp, int level, boolean isCharging) {
-        SQLiteDatabase db = getWritableDatabase();
-        ContentValues cv = new ContentValues();
-        cv.put("timestamp", timestamp);
-        cv.put("level", level);
-        cv.put("is_charging", isCharging ? 1 : 0);
-        db.insert("BatteryUsageHistory", null, cv);
-    }
-
-    public synchronized void recordThermalPoint(long timestamp, double battTemp, double cpuTemp, double gpuTemp, String eventType) {
-        SQLiteDatabase db = getWritableDatabase();
-        ContentValues cv = new ContentValues();
-        cv.put("timestamp", timestamp);
-        cv.put("batt_temp", battTemp);
-        cv.put("cpu_temp", cpuTemp);
-        cv.put("gpu_temp", gpuTemp);
-        cv.put("event_type", eventType);
-        db.insert("ThermalHistory", null, cv);
-    }
-
-    public synchronized void recordHealthPoint(long timestamp, int healthPct, int estCapacity, int cycleCount, int capacityLoss) {
-        if (timestamp <= 0 || healthPct <= 0) return;
-        // Throttle health records to at most once every 5 minutes unless healthPct changed
-        if (healthPct == mLastHealthPct && Math.abs(timestamp - mLastHealthTimestamp) < 5 * 60 * 1000L) {
-            return;
+            ContentValues cv = new ContentValues();
+            cv.put("date", date);
+            cv.put("start_time", startTime);
+            cv.put("end_time", endTime);
+            cv.put("duration_ms", durationMs);
+            cv.put("start_level", startLevel);
+            cv.put("end_level", endLevel);
+            cv.put("avg_temp", avgTemp);
+            cv.put("max_temp", maxTemp);
+            cv.put("avg_volt", avgVolt);
+            cv.put("avg_curr", avgCurr);
+            cv.put("max_power", maxPower);
+            cv.put("charge_type", chargeType);
+            cv.put("energy_added", energyAdded);
+            db.insert("ChargingSessions", null, cv);
         }
-        mLastHealthTimestamp = timestamp;
-        mLastHealthPct = healthPct;
-
-        SQLiteDatabase db = getWritableDatabase();
-        ContentValues cv = new ContentValues();
-        cv.put("timestamp", timestamp);
-        cv.put("health_pct", healthPct);
-        cv.put("est_capacity", estCapacity);
-        cv.put("cycle_count", cycleCount);
-        cv.put("capacity_loss", capacityLoss);
-        db.insert("HealthHistory", null, cv);
     }
 
-    public synchronized void recordDiagnosticReport(long timestamp, String testName, String status, String actualVal, String refVal, String notes) {
-        SQLiteDatabase db = getWritableDatabase();
-        ContentValues cv = new ContentValues();
-        cv.put("timestamp", timestamp);
-        cv.put("test_name", testName);
-        cv.put("status", status);
-        cv.put("actual_val", actualVal);
-        cv.put("ref_val", refVal);
-        cv.put("notes", notes);
-        db.insert("DiagnosticReports", null, cv);
+    public void recordUsagePoint(long timestamp, int level, boolean isCharging) {
+        if (timestamp <= 0) return;
+        recordThreadCheck(true);
+        synchronized (mWriteLock) {
+            if (Math.abs(timestamp - mLastUsageTimestamp) < 500) return;
+            mLastUsageTimestamp = timestamp;
+            SQLiteDatabase db = getWritableDatabase();
+            ContentValues cv = new ContentValues();
+            cv.put("timestamp", timestamp);
+            cv.put("level", level);
+            cv.put("is_charging", isCharging ? 1 : 0);
+            db.insert("BatteryUsageHistory", null, cv);
+        }
     }
 
-    public synchronized void logBatteryEvent(long timestamp, String eventType, String description) {
-        SQLiteDatabase db = getWritableDatabase();
-        ContentValues cv = new ContentValues();
-        cv.put("timestamp", timestamp);
-        cv.put("event_type", eventType);
-        cv.put("description", description);
-        db.insert("BatteryEvents", null, cv);
+    public void recordThermalPoint(long timestamp, double battTemp, double cpuTemp, double gpuTemp, String eventType) {
+        if (timestamp <= 0) return;
+        recordThreadCheck(true);
+        synchronized (mWriteLock) {
+            if (Math.abs(timestamp - mLastThermalTimestamp) < 500) return;
+            mLastThermalTimestamp = timestamp;
+            SQLiteDatabase db = getWritableDatabase();
+            ContentValues cv = new ContentValues();
+            cv.put("timestamp", timestamp);
+            cv.put("batt_temp", battTemp);
+            cv.put("cpu_temp", cpuTemp);
+            cv.put("gpu_temp", gpuTemp);
+            cv.put("event_type", eventType);
+            db.insert("ThermalHistory", null, cv);
+        }
+    }
+
+    public void recordHealthPoint(long timestamp, int healthPct, int estCapacity, int cycleCount, int capacityLoss) {
+        if (timestamp <= 0 || healthPct <= 0) return;
+        recordThreadCheck(true);
+        synchronized (mWriteLock) {
+            // Throttle health records to at most once every 5 minutes unless healthPct changed
+            if (healthPct == mLastHealthPct && Math.abs(timestamp - mLastHealthTimestamp) < 5 * 60 * 1000L) {
+                return;
+            }
+            mLastHealthTimestamp = timestamp;
+            mLastHealthPct = healthPct;
+
+            SQLiteDatabase db = getWritableDatabase();
+            ContentValues cv = new ContentValues();
+            cv.put("timestamp", timestamp);
+            cv.put("health_pct", healthPct);
+            cv.put("est_capacity", estCapacity);
+            cv.put("cycle_count", cycleCount);
+            cv.put("capacity_loss", capacityLoss);
+            db.insert("HealthHistory", null, cv);
+        }
+    }
+
+    public void recordDiagnosticReport(long timestamp, String testName, String status, String actualVal, String refVal, String notes) {
+        recordThreadCheck(true);
+        synchronized (mWriteLock) {
+            SQLiteDatabase db = getWritableDatabase();
+            ContentValues cv = new ContentValues();
+            cv.put("timestamp", timestamp);
+            cv.put("test_name", testName);
+            cv.put("status", status);
+            cv.put("actual_val", actualVal);
+            cv.put("ref_val", refVal);
+            cv.put("notes", notes);
+            db.insert("DiagnosticReports", null, cv);
+        }
+    }
+
+    public void logBatteryEvent(long timestamp, String eventType, String description) {
+        recordThreadCheck(true);
+        synchronized (mWriteLock) {
+            SQLiteDatabase db = getWritableDatabase();
+            ContentValues cv = new ContentValues();
+            cv.put("timestamp", timestamp);
+            cv.put("event_type", eventType);
+            cv.put("description", description);
+            db.insert("BatteryEvents", null, cv);
+        }
     }
 
     public int getSessionsCountToday(long startOfDayTimestamp) {
+        recordThreadCheck(false);
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery(
                 "SELECT COUNT(*) FROM ChargingSessions WHERE start_time >= ? AND end_level >= start_level AND (end_level > start_level OR energy_added > 0.05)",
@@ -448,6 +600,7 @@ public class BatteryDatabase extends SQLiteOpenHelper {
      * Returns 0.0 if no charging history exists.
      */
     public double getAverageChargingPower(long sinceTimestamp) {
+        recordThreadCheck(false);
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery(
                 "SELECT AVG(max_power) FROM ChargingSessions WHERE start_time >= ? AND max_power > 0.5",
@@ -476,6 +629,7 @@ public class BatteryDatabase extends SQLiteOpenHelper {
      * Returns -1.0 if historical data is insufficient (< 45 min of discharge).
      */
     public double getDailyDrainRate(long sinceTimestamp) {
+        recordThreadCheck(false);
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery(
                 "SELECT timestamp, level, is_charging FROM BatterySnapshots WHERE timestamp >= ? ORDER BY timestamp ASC",
@@ -524,6 +678,7 @@ public class BatteryDatabase extends SQLiteOpenHelper {
      * Returns -1.0 if insufficient data.
      */
     public double getRecentDrainRatePerHour(long windowMs) {
+        recordThreadCheck(false);
         long since = System.currentTimeMillis() - windowMs;
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery(
@@ -565,6 +720,7 @@ public class BatteryDatabase extends SQLiteOpenHelper {
      * Returns -1.0 if insufficient data.
      */
     public double getRecentChargeRatePerHour(long windowMs) {
+        recordThreadCheck(false);
         long since = System.currentTimeMillis() - windowMs;
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery(
@@ -602,6 +758,7 @@ public class BatteryDatabase extends SQLiteOpenHelper {
     }
 
     public int getTotalSnapshotCount() {
+        recordThreadCheck(false);
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM BatterySnapshots", null)) {
             if (c != null && c.moveToFirst()) {
@@ -612,6 +769,7 @@ public class BatteryDatabase extends SQLiteOpenHelper {
     }
 
     public long getLastSnapshotTimestamp() {
+        recordThreadCheck(false);
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery("SELECT MAX(timestamp) FROM BatterySnapshots", null)) {
             if (c != null && c.moveToFirst() && !c.isNull(0)) {
@@ -622,6 +780,7 @@ public class BatteryDatabase extends SQLiteOpenHelper {
     }
 
     public List<ChargingSessionRecord> getRecentChargingSessions(int limit) {
+        recordThreadCheck(false);
         List<ChargingSessionRecord> list = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery(
@@ -663,6 +822,7 @@ public class BatteryDatabase extends SQLiteOpenHelper {
     }
 
     public List<UsagePoint> getUsageHistory(long sinceTimestamp) {
+        recordThreadCheck(false);
         List<UsagePoint> list = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery("SELECT timestamp, level, is_charging FROM BatteryUsageHistory WHERE timestamp >= ? ORDER BY timestamp ASC", new String[]{String.valueOf(sinceTimestamp)})) {
@@ -688,6 +848,7 @@ public class BatteryDatabase extends SQLiteOpenHelper {
     }
 
     public List<ThermalPoint> getThermalHistory(long sinceTimestamp) {
+        recordThreadCheck(false);
         List<ThermalPoint> list = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery("SELECT timestamp, batt_temp, cpu_temp, gpu_temp FROM ThermalHistory WHERE timestamp >= ? ORDER BY timestamp ASC", new String[]{String.valueOf(sinceTimestamp)})) {
@@ -708,6 +869,7 @@ public class BatteryDatabase extends SQLiteOpenHelper {
     }
 
     public List<DiagnosticRecord> getLatestDiagnostics() {
+        recordThreadCheck(false);
         List<DiagnosticRecord> list = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery("SELECT timestamp, test_name, status, actual_val, ref_val, notes FROM DiagnosticReports ORDER BY timestamp DESC LIMIT 20", null)) {
@@ -742,6 +904,7 @@ public class BatteryDatabase extends SQLiteOpenHelper {
     }
 
     public List<HealthPoint> getHealthHistory(long sinceTimestamp) {
+        recordThreadCheck(false);
         List<HealthPoint> list = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
         long now = System.currentTimeMillis();
@@ -758,13 +921,17 @@ public class BatteryDatabase extends SQLiteOpenHelper {
     }
 
     public void clearHistory(String tableName) {
-        SQLiteDatabase db = getWritableDatabase();
-        try {
-            db.delete(tableName, null, null);
-        } catch (Throwable ignored) {}
+        recordThreadCheck(true);
+        synchronized (mWriteLock) {
+            SQLiteDatabase db = getWritableDatabase();
+            try {
+                db.delete(tableName, null, null);
+            } catch (Throwable ignored) {}
+        }
     }
 
     public long getDatabaseSize(Context context) {
+        recordThreadCheck(false);
         try {
             return context.getDatabasePath(DATABASE_NAME).length();
         } catch (Throwable ignored) {

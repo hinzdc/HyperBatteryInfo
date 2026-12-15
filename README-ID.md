@@ -4,16 +4,24 @@
 
 **Analitik Telemetri Baterai Tingkat Lanjut, Dual Health Telemetry, Profil Termal & Kecerdasan Pengisian Daya untuk Xiaomi HyperOS**
 
-[![Platform](https://img.shields.io/badge/Platform-Xiaomi%20HyperOS%201%20%7C%202%20%7C%203%20%7C%204-0A84FF?style=for-the-badge)](https://github.com/hinzdc)
-[![Android](https://img.shields.io/badge/Android-8.0%2B%20(Hingga%20Android%2017)-30D158?style=for-the-badge)](https://developer.android.com)
-[![Xposed](https://img.shields.io/badge/Xposed%20%2F%20LSPosed-Didukung-7C3AED?style=for-the-badge)](https://github.com/LSPosed/LSPosed)
+[![Publisher](https://img.shields.io/badge/Publisher-SARGAVERSE-111827?style=for-the-badge)](https://github.com/hinzdc/HyperBatteryInfo)
+[![Version](https://img.shields.io/badge/Versi-v2.1.0-0A84FF?style=for-the-badge)](https://github.com/hinzdc/HyperBatteryInfo/releases/tag/v2.1.0)
+[![Android](https://img.shields.io/badge/Android-8.0%2B%20(Diuji%20di%20Android%2017)-30D158?style=for-the-badge)](https://developer.android.com)
+[![Xposed](https://img.shields.io/badge/Xposed%20%2F%20LSPosed%20%2F%20Vector-Integrasi%20Opsional-7C3AED?style=for-the-badge)](https://github.com/LSPosed/LSPosed)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 
 🌐 **Bahasa / Language:** [**English**](README.md) | [**Bahasa Indonesia**](README-ID.md)
 
 <br />
 
-<img src="Preview/com.sargaverse.hyperbatteryinfo.preview.jpg" alt="Pratinjau Hyper Battery Info" width="320" />
+<p align="center">
+  <a href="Preview/com.sargaverse.hyperbatteryinfo.mainui.jpg"><img src="Preview/com.sargaverse.hyperbatteryinfo.mainui.jpg" alt="Pratinjau Dashboard Utama Hyper Battery Info" width="220" /></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="Preview/com.sargaverse.hyperbatteryinfo.batteryprotection.jpg"><img src="Preview/com.sargaverse.hyperbatteryinfo.batteryprotection.jpg" alt="Pratinjau Perlindungan Baterai Hyper Battery Info" width="220" /></a>
+</p>
+<p align="center">
+  <sub><b>Dashboard Utama</b> &nbsp;•&nbsp; <b>Pusat Keamanan — Perlindungan Baterai</b></sub>
+</p>
 
 </div>
 
@@ -21,174 +29,97 @@
 
 ## Ringkasan
 
-**Hyper Battery Info** adalah aplikasi analitik telemetri baterai dan modul Xposed/LSPosed bergaya native yang dirancang khusus untuk **Xiaomi HyperOS (HyperOS 1, 2, 3, dan 4)**.
+**Hyper Battery Info** (`com.sargaverse.hyperbatteryinfo`, penerbit **SARGAVERSE**) adalah aplikasi analitik telemetri baterai dan modul Xposed opsional bergaya native untuk **Xiaomi HyperOS**.
 
-Aplikasi ini menjembatani perbedaan antara persentase kesehatan baterai sistem HyperOS yang telah dikalibrasi dengan data perangkat keras mentah (*raw hardware telemetry*) dari kernel (`sysfs`), chip *fuel gauge* / *Battery Management System* (`bms`), serta sensor termal SoC—menampilkan metrik *real-time*, grafik historis kontinu, dan diagnostik perangkat keras dalam antarmuka minimalis khas HyperOS.
-
----
-
-## Fitur Utama
-
-### 1. Arsitektur Kesehatan Baterai *Dual Telemetry*
-Berbeda dari aplikasi baterai biasa yang mencampurkan berbagai angka ke dalam satu rumus estimasi, **Hyper Battery Info** memberikan transparansi penuh dengan memisahkan tiga sumber telemetri kesehatan baterai secara akurat:
-- **Primary Battery Health (HyperOS System Health):** Membaca nilai kesehatan baterai resmi Xiaomi yang telah melalui kalibrasi *anti-aging* (`soh_new` / `ui_soh` melalui `mi_bms` dan `BatteryHealthService`), **100% identik** dengan angka pada menu *Setelan → Baterai → Perlindungan Baterai → Informasi Baterai*.
-- **Hardware BMS SOH:** Menampilkan nilai *State of Health* mentah langsung dari IC *fuel gauge* perangkat keras (`/sys/class/power_supply/bms/soh`, misalnya TI BQ28Z610 / NFG1000A).
-- **Capacity Retention Ratio (`FCC / Design Capacity`):** Menghitung rasio kapasitas penuh terukur (`charge_full`) terhadap kapasitas desain pabrik (`charge_full_design`) dalam satuan `mAh`.
-- **Fallback Transparan:** Jika node *System Health* tidak tersedia pada perangkat tertentu, aplikasi otomatis menggunakan *Hardware BMS SOH* sebagai nilai utama dengan penanda sumber data yang jelas.
-
-### 2. Integrasi Native pada HyperOS Security Center (Xposed / LSPosed)
-- Melakukan *hook* langsung ke `com.miui.securitycenter` dan `com.miui.powerkeeper` untuk memperkaya halaman **Perlindungan Baterai / Informasi Baterai** bawaan sistem.
-- Menambahkan baris informasi **"Kapasitas Baterai (FCC / Design Capacity)"** tepat di bawah baris penggunaan pertama, serta menyinkronkan **Jumlah isi daya hari ini** secara langsung melalui `BatteryStatsProvider` (`content://com.sargaverse.hyperbatteryinfo.provider`) agar selalu sama dengan `Sessions Today` di Riwayat Pengisian Daya.
-
-### 3. `BatteryTelemetryService` Terpusat & `TelemetryJobService`
-- Berjalan secara independen dari siklus hidup `Activity` melalui *Foreground Service* ringan (`specialUse` dengan notifikasi senyap `IMPORTANCE_MIN` dan *fallback* otomatis) serta didukung `TelemetryJobService` (*JobScheduler* persisten tiap 15 menit) agar pencatatan tetap berjalan meskipun aplikasi ditutup atau setelah perangkat reboot.
-- **Mesin Sampling Adaptif:**
-  - **Mode UI Aktif (1000 ms):** Memindahkan pembacaan sysfs/BMS ke *background executor* (`sBgExecutor`) agar scroll tetap halus sambil memperbarui metrik langsung (Suhu Baterai/CPU/GPU, Daya Pengisian `W`, Tegangan `V`, dan Arus `mA`) setiap 1 detik.
-  - **Mode Latar Belakang (Event-Driven + 15d/30d):** Mencatat sesi pengisian daya (dengan validasi delta positif & debounce cabut charger), kurva konsumsi, dan histori termal secara kontinu dengan konsumsi daya minimal.
-
-### 4. Mesin Grafik Kontinu Presisi Tinggi (`BatteryChartView`)
-- **Sumbu X Proporsional terhadap Waktu Nyata:** Menggambar setiap sampel berdasarkan timestamp aktual 64-bit dengan generator label adaptif (5–7 label anti-tumpuk berformat `HH:mm` untuk rentang $\le 24\text{ jam}$ dan `dd/MM` untuk rentang $\ge 7\text{ hari}$, termasuk `30 Hari` dan `90 Hari`).
-- **Kontinuitas & Pemisahan Seri yang Akurat:**
-  - Memisahkan seri **Discharging**, **Charging**, dan **Projection** secara bersih sambil mempertahankan pengaturan **Ketebalan Garis Grafik** (`1.8 dp`, `2.0 dp`, `2.2 dp`, `2.5 dp`) dan legend kapsul/putus-putus di tengah.
-  - Menggunakan pengelompokan SQLite `MAX(timestamp)` dan *left-boundary intersection anchoring* sehingga pergantian rentang waktu (`6J`, `12J`, `20J`, `24J`, `7H`, `30H`, `90H`) tidak pernah memutus atau menghilangkan segmen garis.
-- **Scroll Halus & Interactive Touch Scrubbing:** Arbitrasi gestur berbasis *touch slop* langsung meneruskan geseran vertikal ke parent `ScrollView`, sementara geseran horizontal digunakan untuk melihat detail titik melalui *floating badge*.
-
-### 5. Tujuh Submenu Analitik Lengkap
-1. **Ringkasan Baterai (*Battery Overview*):** Telemetri *real-time* menyeluruh, rincian *Dual Telemetry*, kapasitas desain vs. kapasitas penuh terukur (FCC), penurunan kapasitas, jumlah siklus, teknologi sel, dan nomor seri.
-2. **Riwayat Pengisian Daya (*Charging History*):** Grafik kurva ganda Daya Pengisian (`W`) & Suhu Baterai (`°C`), klasifikasi kecepatan pengisian (*Standard / Fast / Turbo Charging*), serta log sesi pengisian daya harian.
-3. **Analisis Konsumsi (*Consumption Analysis*):** Grafik histori level baterai & proyeksi 3 jam ke depan, rata-rata konsumsi harian (`% / hari`), konsumsi layar nyala (`% / jam`), dan estimasi sisa SOT.
-4. **Kesehatan & Degradasi (*Health & Degradation*):** Grafik tren retensi kesehatan baterai jangka panjang (`24 Jam`, `7 Hari`, `30 Hari`, `90 Hari`), metrik penuaan siklus, dan perbandingan target garansi.
-5. **Analisis Termal (*Thermal Analysis*):** Kurva perbandingan suhu Baterai vs. CPU secara *real-time*, suhu GPU langsung, statistik suhu minimum/maksimum/rata-rata harian, dan evaluasi risiko *thermal throttling*.
-6. **Diagnostik Baterai (*Battery Diagnostics*):** Pengujian otomatis 6 titik kesehatan perangkat keras meliputi retensi kapasitas, resistansi internal, stabilitas tegangan, keamanan termal, keausan siklus, dan efisiensi pengisian daya.
-7. **Ekspor Data (*Data Export*):** Ekspor laporan telemetri historis dan hasil diagnostik ke format **CSV** atau **JSON** lengkap dengan dukungan *Share Sheet* bawaan Android.
-
-### 6. Desain Visual Native HyperOS & Tema Otomatis
-- **Mode Terang & Gelap Otomatis:** Menyesuaikan warna latar, kartu, tipografi, ikon status bar, dan palet grafik secara dinamis mengikuti tema sistem HyperOS tanpa perlu memuat ulang halaman.
-- **Ikon Vektor Geometris Presisi:** Seluruh 12 ikon dashboard dan submenu dirancang di atas kanvas `24x24` yang seragam dengan simetri matematis dan ketebalan garis `2.0dp` (*rounded caps & joins*).
-- **Edge-to-Edge Safe Area Insets:** Komponen `SafeAreaLayout` memastikan tata letak tetap aman dari *camera cutout* (*punch-hole*) maupun *gesture navigation bar*.
+Aplikasi ini memisahkan kesehatan baterai sistem HyperOS yang telah dikalibrasi dari telemetri mentah *fuel gauge* / *Battery Management System* (`bms`) dan sensor termal SoC—menyajikan metrik *real-time*, grafik histori SQLite WAL, diagnostik perangkat keras, serta integrasi opsional ke menu **Perlindungan Baterai Pusat Keamanan HyperOS**.
 
 ---
 
-## Struktur Proyek
+## Platform Didukung & Perangkat Teruji
 
-```text
-BatteryInfoX/
-├── AndroidManifest.xml                  # Konfigurasi aplikasi, izin, metadata Xposed & ForegroundService
-├── assets/
-│   └── xposed_init                      # Titik masuk modul Xposed (com.sargaverse.hyperbatteryinfo.HookEntry)
-├── build.sh                             # Skrip build mandiri (AAPT2 + javac + D8 + Zipalign + Apksigner)
-├── README.md                            # Dokumentasi (Bahasa Inggris)
-├── README-ID.md                         # Dokumentasi (Bahasa Indonesia)
-├── res/
-│   ├── drawable/                        # 16 file VectorDrawable presisi (ikon metrik, submenu, dan elemen UI)
-│   ├── values/                          # String lokalisasi, token warna, style & array xposed_scope
-│   └── xml/                             # Konfigurasi FileProvider untuk berbagi laporan CSV/JSON
-├── riwayat/                             # Catatan riwayat perubahan & backup APK bertanggal/jam
-├── stubs/                               # Stub API Xposed ringan (de.robv.android.xposed.*)
-└── src/com/sargaverse/hyperbatteryinfo/
-    ├── HookEntry.java                   # Implementasi hook Xposed untuk Xiaomi Security Center & PowerKeeper
-    ├── compat/
-    │   └── HyperOSCompat.java           # Deteksi versi HyperOS 1/2/3/4 & pembaca properti sistem
-    ├── data/
-    │   ├── BatteryDataRepository.java   # Akuisisi sysfs, BMS, BatteryManager, termal SoC & Dual Telemetry
-    │   ├── BatteryDataEngine.java       # Wrapper kompatibilitas data baterai
-    │   ├── BatteryDiagnosticsEngine.java# Mesin diagnostik perangkat keras 6 titik otomatis
-    │   ├── BatteryStatsProvider.java    # ContentProvider untuk sinkronisasi charges_today ke Security Center
-    │   └── db/
-    │       └── BatteryDatabase.java     # Penyimpanan SQLite & agregasi bucket penahan puncak (peak-preserving)
-    ├── export/
-    │   └── DataExportManager.java       # Generator laporan CSV & JSON beserta integrasi FileProvider
-    ├── monitor/
-    │   ├── BatteryTelemetryService.java # ForegroundService telemetri terpusat
-    │   ├── TelemetryJobService.java     # JobService persisten tiap 15 menit untuk kontinuitas latar belakang
-    │   ├── BatteryMonitorEngine.java    # Loop sampling adaptif & pelacak sesi pengisian daya
-    │   └── BatteryEventReceiver.java    # BroadcastReceiver untuk boot & koneksi daya
-    └── ui/
-        ├── DashboardActivity.java       # Activity utama & pengelola ke-7 halaman submenu analitik
-        ├── SafeAreaLayout.java          # Container layout adaptif terhadap cutout & navigation bar
-        ├── WindowInsetsManager.java     # Utilitas pengelolaan inset layar
-        ├── theme/
-        │   └── ThemeManager.java        # Token desain dinamis untuk Mode Terang & Gelap
-        └── view/
-            ├── BatteryChartView.java    # Komponen grafik analitik proporsional waktu
-            └── RoundedProgressBar.java  # Indikator progress bar kesehatan baterai berbentuk kapsul
-```
+- **Target Platform:** Perangkat Xiaomi, Redmi, dan POCO dengan Xiaomi HyperOS (`minSdk 26` / Android 8.0+, `targetSdk 35`).
+- **Perangkat & ROM Teruji (`v2.1.0`):**
+  - **Perangkat:** POCO X8 Pro (`klee_global`)
+  - **OS:** Android 17 (SDK 37) / HyperOS 4 Global (`OS4.0.3.0.XPJMIXM`)
+  - **Root / Xposed Teruji:** KernelSU (`ksud`) dan Vector (`zygisk_vector`)
+
+> **Batasan Kompatibilitas Penting:** Integrasi hook Pusat Keamanan (Option A) telah divalidasi secara khusus pada **POCO X8 Pro / Android 17 / HyperOS 4 Global**. Kompatibilitas universal di semua perangkat atau versi APK Pusat Keamanan HyperOS **tidak** dijamin tanpa pengujian ulang, karena nama kelas terobfuskasi R8/ProGuard dapat berubah pada pembaruan OTA ROM.
 
 ---
 
-## Persyaratan Sistem
+## Fitur & Modul Dashboard
 
-- **Perangkat:** Xiaomi, Redmi, atau POCO yang menjalankan **Xiaomi HyperOS 1, 2, 3, atau 4** (Android 8.0 – Android 17).
-- **Akses Root (Disarankan):** KernelSU, Magisk, atau APatch untuk akses langsung ke node kernel `/sys/class/power_supply/bms/` dan `/sys/class/thermal/`.
-- **Framework Xposed (Opsional):** LSPosed (Zygisk / Riru) untuk mengaktifkan integrasi UI langsung di dalam aplikasi Keamanan (*Security Center*) HyperOS.
+### 1. Tujuh Submenu Analitik
+1. **Ringkasan Baterai:** Telemetri *real-time*, rincian *Dual Telemetry* (HyperOS System Health, Hardware BMS SOH, Rasio Retensi Kapasitas `FCC / Design Capacity`), jumlah siklus, teknologi sel, tanggal produksi, dan tanggal penggunaan pertama.
+2. **Riwayat Pengisian Daya:** Kurva Daya Pengisian (`W`) & Suhu Baterai (`°C`), klasifikasi kecepatan (*Standard / Fast / Turbo Charging*), dan log sesi pengisian.
+3. **Analisis Konsumsi:** Histori level baterai, proyeksi pengurasan 3 jam, rata-rata harian (`% / hari`), konsumsi layar nyala (`% / jam`), dan estimasi sisa SOT.
+4. **Kesehatan & Degradasi:** Tren retensi kesehatan jangka panjang (`24 Jam`, `7 Hari`, `30 Hari`, `90 Hari`), metrik penuaan siklus, dan perbandingan target garansi.
+5. **Analisis Termal:** Kurva suhu Baterai vs. CPU, suhu GPU langsung, statistik min/maks/rata-rata, dan evaluasi risiko *thermal throttling*.
+6. **Diagnostik Baterai:** Pemeriksaan otomatis 6 titik (retensi kapasitas, resistansi internal, stabilitas tegangan, keamanan termal, keausan siklus, dan efisiensi pengisian).
+7. **Ekspor Data:** Ekspor laporan ringkasan, diagnostik, dan histori pengisian ke **CSV**, **JSON**, atau **TXT** di thread latar belakang.
 
----
+### 2. Telemetri Latar Belakang & Performa (`Phase 7.5`)
+- **Single-Flight Repository (`BatteryDataRepository`):** Snapshot non-blocking di Main Thread (`getQuickNonBlockingBatteryData()`), coalescing akuisisi paralel (`InFlightAcquisition`), dan isolasi timeout eksekusi root sysfs.
+- **Sampling Terkoordinasi (`BatteryMonitorEngine` & `BatteryTelemetryService`):** Meniadakan panggilan root/database di Main Thread, transaksi SQLite WAL atomik (`recordTelemetrySampleAtomically`), sinkronisasi pembatalan notifikasi (`sNotificationGeneration`), serta idempotensi broadcast pengisian (`BatteryEventReceiver` + `TelemetryJobService` 15 menit).
+- **Scroll Halus:** Nilai lebar tetap dan pembaruan grafik sadar-scroll mencegah *stutter* saat menggulir.
 
-## Cara Kompilasi dari Kode Sumber (Build from Source)
-
-Proyek ini dilengkapi skrip kompilasi mandiri yang cepat untuk mengompilasi resource, kode Java, dan bytecode DEX tanpa memerlukan Gradle daemon yang berat.
-
-### Prasyarat Lingkungan Build
-- Android SDK Platform (`android-35/android.jar`)
-- Android SDK Build-Tools (`d8`, `apksigner`)
-- `aapt2`, `javac` (JDK 17+), dan `python3` (untuk pemaketan APK dan *4-byte zipalign* pada `resources.arsc`)
-
-### macOS / Linux
-
-```bash
-# 1. Clone repositori
-git clone https://github.com/hinzdc/HyperBatteryInfo.git
-cd HyperBatteryInfo
-
-# 2. Jalankan skrip kompilasi
-bash build.sh
-
-# 3. Instal via ADB
-adb install -r build/HyperBatteryInfo-v*.apk
-```
-
-### Termux (Android, langsung di perangkat)
-
-```bash
-# Jalankan skrip khusus Termux
-bash build-termux.sh
-
-# Instal langsung dengan akses root
-su -c "pm install -r build/HyperBatteryInfo-v*.apk"
-```
-
-### Windows (Command Prompt)
-
-```bat
-REM Jalankan skrip Windows
-build.bat
-
-REM Instal via ADB
-adb install -r build\HyperBatteryInfo-v*.apk
-```
+### 3. Wizard Setup Pertama Kali
+- Memandu pengguna baru secara otomatis untuk:
+  1. **Akses Root:** Verifikasi `su -c id` (`uid=0`) tanpa mengasumsikan manajer root tertentu.
+  2. **Izin Notifikasi:** Permintaan runtime `POST_NOTIFICATIONS` Android 13+ dan pemulihan pengaturan.
+  3. **Integrasi Xposed Opsional:** Deteksi 5 status langsung melalui heartbeat runtime Pusat Keamanan (`BatteryStatsProvider`), dapat dilewati kapan saja, dan menghentikan proses Pusat Keamanan secara senyap tanpa membuka antarmukanya.
+- Dapat dibuka kembali kapan saja dari **Pengaturan → Wizard Setup & Izin**.
 
 ---
 
-## Konfigurasi Modul Xposed / LSPosed
+## Integrasi Perlindungan Baterai Pusat Keamanan HyperOS (Option A)
 
-1. Instal `HyperBatteryInfo.apk` pada perangkat Anda.
-2. Buka **LSPosed Manager** dan aktifkan modul **Hyper Battery Info**.
-3. Pastikan cakupan (*scope*) aplikasi berikut dicentang:
-   - **System Framework** (`android`)
-   - **Security / Keamanan** (`com.miui.securitycenter`)
-   - **Battery and performance / Baterai dan performa** (`com.miui.powerkeeper`)
-   - **Settings / Setelan** (`com.android.settings`)
-4. Mulai ulang (*reboot*) perangkat atau hentikan paksa aplikasi target untuk mengaktifkan fitur tambahan pada halaman Perlindungan Baterai HyperOS.
+Saat modul Xposed opsional aktif dengan scope `com.miui.securitycenter`:
+
+- **Peningkatan UI Native (`HookEntry` & `protection/*`):** Bar Kesehatan Baterai 4 segmen (`HealthSegmentedBarView`), grafik histori SOH lokal (`HealthHistoryChartView`), arus/tegangan/daya/suhu langsung, kapasitas FCC/Desain, dan sinkronisasi jumlah isi daya hari ini.
+- **Custom Stop Charging At (`50% – 95%`):**
+  - **Fallback Native 80%:** Batas `80%` melepas slot navigasi HBI dan memakai `ChargeProtectionUtils.p(80)` (`smart_chg[4]` / `0x10`) bawaan Xiaomi.
+  - **Batas Kustom (`50%–95%`, non-`80%`):** Melepas `0x10`, menulis marker kepemilikan `.hbi_nav_slot_owner` secara atomik, memprogram `smart_chg[1]` (`(limit << 16) | 3`) via HAL `IMiCharge`, dan memverifikasi *read-back* HAL.
+  - **Mode 0 / Mode 1 / Mode 2:**
+    - `Mode 0` (*Isi Penuh*): Melepas slot HBI `smart_chg[1]`.
+    - `Mode 1` (*Pengisian Cerdas*): Menyimpan preferensi dan menerapkan batas kustom saat kontroler Xiaomi mengaktifkan proteksi; bila penulisan/verifikasi HAL gagal, rollback melepas `0x02`, menghapus marker, memulihkan `0x10` hanya jika sebelumnya aktif (tanpa memaksa Mode 2), dan memicu evaluasi ulang `SmartChargeProtectManager`.
+    - `Mode 2` (*Perlindungan Baterai*): Menerapkan batas segera dan memulihkannya pasca-reboot melalui `SmartChargeProtectManager.o()`.
+- **Prioritas Keselamatan Native & Anti-Konflik:**
+  - `HighTempProtectManager` (`f`), `CameraHandleProtectManager` (`c`), dan `LongTimeChargeProtectManager` (`h`) tetap menggunakan batas keselamatan native `80%` Xiaomi (dijaga oleh depth guard `ThreadLocal` + pencocokan kelas langsung & nested).
+  - `NavigationChargeProtectManager` (pemanggil langsung maupun nested `$a` / `$1`) dilindungi oleh deteksi konflik dan mekanisme *yield* agar HBI tidak mengambil alih slot navigasi milik Xiaomi.
+  - `NightChargeProtectManager` berjalan secara native tanpa dialihkan oleh hook `e.p(80)`.
 
 ---
 
-## Privasi & Integritas Data
+## Persyaratan
 
-- **100% Offline & Lokal:** Seluruh snapshot telemetri, sesi pengisian daya, dan log diagnostik disimpan secara lokal di dalam database SQLite internal aplikasi (`hyper_battery_info.db`). Aplikasi tidak meminta maupun menggunakan izin jaringan internet.
-- **Tanpa Rekayasa Data:** Setiap angka yang ditampilkan berasal dari sensor perangkat keras/sistem nyata lengkap dengan informasi sumber data dan status validasinya.
+- **Akses Root (Disarankan):** Solusi root `su` standar (KernelSU, Magisk, APatch) untuk pembacaan sysfs `/sys/class/power_supply/bms/` secara read-only.
+- **Framework Xposed (Opsional):** LSPosed / Vector (`zygisk_vector`) dengan scope `com.miui.securitycenter` jika ingin menggunakan modifikasi Perlindungan Baterai Pusat Keamanan. Dashboard utama HBI tetap berfungsi penuh tanpa Xposed.
 
 ---
 
-## Lisensi
+## Panduan Instalasi & Peringatan Migrasi Sertifikat
 
-Proyek ini dilisensikan di bawah **GNU General Public License v3.0**. Lihat file [LICENSE](LICENSE) untuk detail lengkap.
+> **PENTING — Perubahan Sertifikat Penandatanganan (`v2.0.0` → `v2.1.0`):**  
+> Mulai versi **`v2.1.0`**, APK rilis ditandatangani menggunakan **keystore produksi SARGAVERSE** yang terpisah, bukan lagi `debug.keystore`.  
+> - Instalasi `v2.0.0` yang sebelumnya ditandatangani dengan `debug.keystore` **tidak dapat** diperbarui langsung (*in-place update* akan ditolak sistem).  
+> - **Pengguna wajib menghapus (uninstall) `v2.0.0` terlebih dahulu sebelum memasang `v2.1.0`.** Proses uninstall dapat menghapus data aplikasi/histori lokal kecuali dicadangkan terlebih dahulu (misalnya melalui Ekspor Data).
+
+---
+
+## Keterbatasan & Kondisi yang Belum Diuji Secara Fisik
+
+- **Pemicu Perangkat Keras Alami Belum Diinduksi Fisik:** Meskipun penulisan/read-back HAL `IMiCharge` langsung, Mode 0/1/2, simulasi rollback kegagalan HAL, registrasi hook, serta guard kelas langsung/nested telah lulus pengujian deterministik di perangkat, **pemicuan fisik alami di dunia nyata** untuk `HighTempProtectManager` (overheat fisik), `CameraHandleProtectManager` (aksesori camera-handle fisik), `LongTimeChargeProtectManager` (timer pengisian berjam-jam), `NavigationChargeProtectManager` (sesi navigasi aktif), dan `NightChargeProtectManager` (jadwal pengisian malam) **belum** diuji secara fisik langsung pada pengisi daya.
+
+---
+
+## Lisensi & Privasi
+
+- **100% Offline & Lokal:** Seluruh data histori tersimpan lokal di perangkat (`hyper_battery_info.db`) tanpa izin jaringan.
+- **Lisensi:** Dililisensikan di bawah **GNU General Public License v3.0**. Lihat [LICENSE](LICENSE).
+
+---
+
+## Acknowledgements & Adaptation
+
+Certain parts of the Battery Protection interface and functionality in Hyper Battery Info are adapted from the **HyperOS Security Center Mod** project. The original upstream GitHub account is currently unavailable, so its original repository URL and license information could not be independently verified. HBI-specific integration, telemetry, application architecture, and additional functionality are maintained by **SARGAVERSE**.

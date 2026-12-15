@@ -7,7 +7,9 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.os.BatteryManager;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.Process;
 
 import com.sargaverse.hyperbatteryinfo.data.AppSettingsManager;
 import com.sargaverse.hyperbatteryinfo.data.BatteryDataRepository;
@@ -17,6 +19,9 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * High-efficiency, centralized battery telemetry and session tracking engine.
@@ -48,15 +53,15 @@ public class BatteryMonitorEngine {
     private final BatteryDatabase mDb;
     private final SharedPreferences mPrefs;
 
-    // Active session state
-    private boolean mIsCharging = false;
-    private long mSessionStartTime = 0;
+    // Active session state (owned and mutated exclusively on mEngineHandler)
+    private volatile boolean mIsCharging = false;
+    private volatile long mSessionStartTime = 0;
     private int mSessionStartLevel = 0;
     private double mMaxTempInSession = 0.0;
     private double mSumTempInSession = 0.0;
     private double mSumVoltInSession = 0.0;
     private double mSumCurrInSession = 0.0;
-    private double mMaxPowerInSession = 0.0;
+    private volatile double mMaxPowerInSession = 0.0;
     private int mSessionSampleCount = 0;
     private String mChargeType = "Standard Charging";
     private long mLastSampleTimeInSession = 0;
@@ -67,17 +72,43 @@ public class BatteryMonitorEngine {
     private double mLastRecordedPower = 0.0;
     private double mLastRecordedTemp = 0.0;
 
-    private final Handler mTelemetryHandler = new Handler(Looper.getMainLooper());
-    private boolean mSamplingActive = false;
-    private TelemetryListener mUiListener = null;
+    // Broadcast transition idempotency state
+    private String mLastTransitionAction = "";
+    private long mLastTransitionTimeMs = 0L;
+    private final AtomicLong mDuplicateTransitionsSuppressed = new AtomicLong(0);
+
+    // Sampling interval diagnostics
+    private long mLastSampleDispatchTimeMs = 0L;
+    private final AtomicLong mSamplingCycleCount = new AtomicLong(0);
+    private volatile long mMinSampleIntervalMs = Long.MAX_VALUE;
+    private volatile long mMaxSampleIntervalMs = 0L;
+    private volatile long mLastSampleIntervalMs = 0L;
+
+    private final HandlerThread mEngineThread;
+    private final Handler mEngineHandler;
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private volatile boolean mSamplingActive = false;
+    private volatile TelemetryListener mUiListener = null;
 
     private final Runnable mSamplingRunnable = new Runnable() {
         @Override
         public void run() {
             if (!mSamplingActive) return;
+            long cycleStart = System.currentTimeMillis();
+            if (mLastSampleDispatchTimeMs > 0) {
+                long delta = Math.max(0L, cycleStart - mLastSampleDispatchTimeMs);
+                mLastSampleIntervalMs = delta;
+                if (delta < mMinSampleIntervalMs) mMinSampleIntervalMs = delta;
+                if (delta > mMaxSampleIntervalMs) mMaxSampleIntervalMs = delta;
+            }
+            mLastSampleDispatchTimeMs = cycleStart;
+            mSamplingCycleCount.incrementAndGet();
+
             try {
                 sampleAndPersistTelemetry();
             } catch (Throwable ignored) {}
+
+            if (!mSamplingActive) return;
             AppSettingsManager prefs = AppSettingsManager.getInstance(mContext);
             long nextDelayMs;
             if (mUiListener != null) {
@@ -87,7 +118,7 @@ public class BatteryMonitorEngine {
             } else {
                 nextDelayMs = mIsCharging ? 15000L : 30000L;
             }
-            mTelemetryHandler.postDelayed(this, nextDelayMs);
+            mEngineHandler.postDelayed(this, nextDelayMs);
         }
     };
 
@@ -102,43 +133,82 @@ public class BatteryMonitorEngine {
         mContext = context;
         mDb = BatteryDatabase.getInstance(context);
         mPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        mEngineThread = new HandlerThread("HBI-TelemetryEngine", Process.THREAD_PRIORITY_BACKGROUND);
+        mEngineThread.start();
+        mEngineHandler = new Handler(mEngineThread.getLooper());
         restoreSavedSession();
         registerListeners();
-        checkInitialBatteryState();
-        ensurePeriodicSamplingActive();
+        mEngineHandler.post(() -> {
+            checkInitialBatteryState();
+            ensurePeriodicSamplingActive();
+        });
     }
 
-    public synchronized void setTelemetryListener(TelemetryListener listener) {
+    public long getDuplicateTransitionsSuppressedCount() {
+        return mDuplicateTransitionsSuppressed.get();
+    }
+
+    public long getSamplingCycleCount() {
+        return mSamplingCycleCount.get();
+    }
+
+    public long getLastSampleIntervalMs() {
+        return mLastSampleIntervalMs;
+    }
+
+    public long getMinSampleIntervalMs() {
+        return mMinSampleIntervalMs == Long.MAX_VALUE ? 0L : mMinSampleIntervalMs;
+    }
+
+    public long getMaxSampleIntervalMs() {
+        return mMaxSampleIntervalMs;
+    }
+
+    public void setTelemetryListener(TelemetryListener listener) {
         this.mUiListener = listener;
-        mTelemetryHandler.removeCallbacks(mSamplingRunnable);
         mSamplingActive = true;
-        mTelemetryHandler.post(mSamplingRunnable);
+        mEngineHandler.post(() -> {
+            mEngineHandler.removeCallbacks(mSamplingRunnable);
+            mEngineHandler.post(mSamplingRunnable);
+        });
     }
 
-    public synchronized void ensurePeriodicSamplingActive() {
+    public void ensurePeriodicSamplingActive() {
         if (!mSamplingActive) {
             mSamplingActive = true;
-            mTelemetryHandler.removeCallbacks(mSamplingRunnable);
-            mTelemetryHandler.post(mSamplingRunnable);
+            mEngineHandler.post(() -> {
+                mEngineHandler.removeCallbacks(mSamplingRunnable);
+                mEngineHandler.post(mSamplingRunnable);
+            });
         }
     }
 
-    public synchronized void restartMonitoring() {
+    public void restartMonitoring() {
         mSamplingActive = true;
-        mTelemetryHandler.removeCallbacks(mSamplingRunnable);
-        checkInitialBatteryState();
-        mTelemetryHandler.post(mSamplingRunnable);
+        mEngineHandler.post(() -> {
+            mEngineHandler.removeCallbacks(mSamplingRunnable);
+            checkInitialBatteryState();
+            mEngineHandler.post(mSamplingRunnable);
+        });
         BatteryTelemetryService.startServiceSafely(mContext);
     }
 
-    public synchronized boolean isSamplingActive() {
+    public boolean isSamplingActive() {
         return mSamplingActive;
     }
 
-    public synchronized void flushSessionState() {
-        if (mIsCharging) {
-            saveActiveSession();
+    public void flushSessionState() {
+        if (Looper.myLooper() == mEngineThread.getLooper()) {
+            if (mIsCharging) {
+                saveActiveSession();
+            }
+            return;
         }
+        mEngineHandler.post(() -> {
+            if (mIsCharging) {
+                saveActiveSession();
+            }
+        });
     }
 
     private void sampleAndPersistTelemetry() {
@@ -172,27 +242,27 @@ public class BatteryMonitorEngine {
             mLastRecordedPower = power;
             mLastRecordedTemp = temp;
 
-            mDb.insertSnapshot(now, level, temp, cpuT, gpuT, volt, curr, power, isChargingNow);
-            mDb.recordUsagePoint(now, level, isChargingNow);
-            mDb.recordThermalPoint(now, temp, cpuT, gpuT, isChargingNow ? "CHARGING" : "DISCHARGING");
+            int healthPct = (data.healthPercentage.isValid() && data.estimatedFullCapacity.isValid() && data.designCapacity.isValid() && data.healthPercentage.value != null)
+                    ? data.healthPercentage.value : 0;
+            int estCap = (healthPct > 0 && data.estimatedFullCapacity.value != null) ? data.estimatedFullCapacity.value.intValue() : 0;
+            int cycles = (healthPct > 0 && data.cycleCount.isValid() && data.cycleCount.value != null) ? data.cycleCount.value : 0;
+            int capLoss = (healthPct > 0 && data.capacityLoss.isValid() && data.capacityLoss.value != null) ? data.capacityLoss.value.intValue() : 0;
 
-            if (data.healthPercentage.isValid() && data.estimatedFullCapacity.isValid() && data.designCapacity.isValid()) {
-                mDb.recordHealthPoint(
-                        now,
-                        data.healthPercentage.value,
-                        data.estimatedFullCapacity.value.intValue(),
-                        data.cycleCount.isValid() ? data.cycleCount.value : 0,
-                        data.capacityLoss.isValid() ? data.capacityLoss.value.intValue() : 0
-                );
-            }
+            mDb.recordTelemetrySampleAtomically(now, level, temp, cpuT, gpuT, volt, curr, power, isChargingNow,
+                    healthPct, estCap, cycles, capLoss);
         }
 
         // Update live notification if enabled
         BatteryTelemetryService.updateLiveNotificationNow(mContext, data, false);
 
-        TelemetryListener listener = this.mUiListener;
+        final TelemetryListener listener = this.mUiListener;
         if (listener != null) {
-            listener.onTelemetryUpdated(data);
+            mMainHandler.post(() -> {
+                TelemetryListener current = this.mUiListener;
+                if (current != null) {
+                    current.onTelemetryUpdated(data);
+                }
+            });
         }
     }
 
@@ -243,7 +313,10 @@ public class BatteryMonitorEngine {
         mContext.registerReceiver(new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                handleBatteryEvent(intent);
+                if (intent != null && intent.getAction() != null) {
+                    final Intent copy = new Intent(intent);
+                    mEngineHandler.post(() -> handleBatteryEvent(copy));
+                }
             }
         }, filter);
     }
@@ -255,11 +328,33 @@ public class BatteryMonitorEngine {
         }
     }
 
-    public synchronized void handleExternalEvent(Intent intent) {
-        handleBatteryEvent(intent);
+    public void handleExternalEvent(Intent intent) {
+        if (intent == null || intent.getAction() == null) return;
+        final Intent copy = new Intent(intent);
+        if (Looper.myLooper() == mEngineThread.getLooper()) {
+            handleBatteryEvent(copy);
+            return;
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            mEngineHandler.post(() -> handleBatteryEvent(copy));
+            return;
+        }
+        final CountDownLatch done = new CountDownLatch(1);
+        mEngineHandler.post(() -> {
+            try {
+                handleBatteryEvent(copy);
+            } finally {
+                done.countDown();
+            }
+        });
+        try {
+            done.await(3000L, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
     }
 
-    private synchronized void handleBatteryEvent(Intent intent) {
+    private void handleBatteryEvent(Intent intent) {
         if (intent == null || intent.getAction() == null) return;
         String action = intent.getAction();
 
@@ -275,11 +370,18 @@ public class BatteryMonitorEngine {
     private long mLastDisconnectTime = 0L;
 
     private void onPowerConnected() {
-        if (mIsCharging && mSessionStartTime > 0) {
-            return; // Debounce duplicate CONNECTED broadcasts during active charging
-        }
-
         long now = System.currentTimeMillis();
+        if (mIsCharging && mSessionStartTime > 0) {
+            mDuplicateTransitionsSuppressed.incrementAndGet();
+            return; // Idempotent: ignore duplicate CONNECTED broadcasts during active charging
+        }
+        if (Intent.ACTION_POWER_CONNECTED.equals(mLastTransitionAction) && (now - mLastTransitionTimeMs) < 2000L) {
+            mDuplicateTransitionsSuppressed.incrementAndGet();
+            return;
+        }
+        mLastTransitionAction = Intent.ACTION_POWER_CONNECTED;
+        mLastTransitionTimeMs = now;
+
         mIsCharging = true;
 
         // If reconnected within 60 seconds of a recent disconnect, resume session
@@ -310,9 +412,18 @@ public class BatteryMonitorEngine {
     }
 
     private void onPowerDisconnected() {
-        if (!mIsCharging && mSessionStartTime == 0) return;
-
         long now = System.currentTimeMillis();
+        if (!mIsCharging && mSessionStartTime == 0) {
+            mDuplicateTransitionsSuppressed.incrementAndGet();
+            return;
+        }
+        if (Intent.ACTION_POWER_DISCONNECTED.equals(mLastTransitionAction) && (now - mLastTransitionTimeMs) < 2000L) {
+            mDuplicateTransitionsSuppressed.incrementAndGet();
+            return;
+        }
+        mLastTransitionAction = Intent.ACTION_POWER_DISCONNECTED;
+        mLastTransitionTimeMs = now;
+
         mLastDisconnectTime = now;
         BatteryDataRepository.ComprehensiveBatteryData snap = BatteryDataRepository.getInstance(mContext).getBatteryData();
         long endTime = now;
@@ -397,9 +508,19 @@ public class BatteryMonitorEngine {
             onPowerDisconnected();
         }
 
+        long intervalThreshold = isChargingNow ? (20 * 1000L) : (45 * 1000L);
+        boolean needsSnapshotPersist = (now - mLastRecordedUsageTime >= intervalThreshold || Math.abs(level - mLastRecordedLevel) >= 1);
+        boolean needsChargingSample = (isChargingNow && plugged != 0 && mSessionStartTime > 0);
+
+        // Acquire at most ONE coordinated telemetry snapshot per broadcast when needed
+        BatteryDataRepository.ComprehensiveBatteryData snap = null;
+        if (needsChargingSample || needsSnapshotPersist) {
+            snap = BatteryDataRepository.getInstance(mContext).getBatteryData();
+        }
+
         // Sample session metrics while charging
-        if (isChargingNow && plugged != 0 && mSessionStartTime > 0) {
-            double curNow = readCurrentNow();
+        if (needsChargingSample && snap != null) {
+            double curNow = (snap.currentNow != null && snap.currentNow.value != null) ? snap.currentNow.value : 0.0;
             double power = (volt > 0 ? volt : 3.85) * (Math.abs(curNow) / 1000.0);
             mSessionSampleCount++;
             mSumTempInSession += temp;
@@ -415,9 +536,7 @@ public class BatteryMonitorEngine {
         // Periodic snapshot logging via broadcast events:
         // Charging: every 20 seconds
         // Discharging: every 45 seconds (or on 1% level change)
-        long intervalThreshold = isChargingNow ? (20 * 1000L) : (45 * 1000L);
-        if (now - mLastRecordedUsageTime >= intervalThreshold || Math.abs(level - mLastRecordedLevel) >= 1) {
-            BatteryDataRepository.ComprehensiveBatteryData snap = BatteryDataRepository.getInstance(mContext).getBatteryData();
+        if (needsSnapshotPersist && snap != null) {
             double cpuT = (snap.cpuTemperature.isValid() && snap.cpuTemperature.value != null && snap.cpuTemperature.value > 5.0)
                     ? snap.cpuTemperature.value : (temp > 0 ? temp + 3.5 : 0.0);
             double gpuT = (snap.gpuTemperature.isValid() && snap.gpuTemperature.value != null && snap.gpuTemperature.value > 5.0)
@@ -432,13 +551,12 @@ public class BatteryMonitorEngine {
             mLastRecordedPower = curPower;
             mLastRecordedTemp = temp;
 
-            mDb.insertSnapshot(now, level, temp, cpuT, gpuT, volt, curCurr, curPower, isChargingNow);
-            mDb.recordUsagePoint(now, level, isChargingNow);
-            mDb.recordThermalPoint(now, temp, cpuT, gpuT, isChargingNow ? "CHARGING" : "DISCHARGING");
+            mDb.recordTelemetrySampleAtomically(now, level, temp, cpuT, gpuT, volt, curCurr, curPower, isChargingNow,
+                    0, 0, 0, 0);
         }
 
         AppSettingsManager.getInstance(mContext).setLastTelemetryUpdateMs(now);
-        BatteryTelemetryService.updateLiveNotificationNow(mContext, null, false);
+        BatteryTelemetryService.updateLiveNotificationNow(mContext, snap, false);
     }
 
     private double readCurrentNow() {

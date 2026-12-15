@@ -340,4 +340,54 @@ Connect charger to record telemetry.</string>
     <string name="status_perm_granted">Granted (Active)</string>
     <string name="status_perm_not_granted">Not Granted (POST_NOTIFICATIONS)</string>
     <string name="status_perm_blocked">Blocked in System Settings</string>
+
+    <!-- First-Run Setup Wizard & Permissions Manager -->
+    <string name="settings_btn_setup_wizard">Setup &amp; Permissions Wizard</string>
+    <string name="wizard_title">Welcome to Hyper Battery Info</string>
+    <string name="wizard_subtitle">Verify core permissions for hardware telemetry and notifications. Xposed integration is optional and only needed to customize HyperOS Security Center Battery Protection menus.</string>
+    <string name="wizard_btn_refresh">Refresh Status</string>
+    <string name="wizard_btn_continue">Continue to Dashboard</string>
+    <string name="wizard_btn_finish">Finish</string>
+
+    <string name="wizard_status_checking">Checking…</string>
+    <string name="wizard_root_title">Root Access</string>
+    <string name="wizard_root_desc">Used to read hardware telemetry and run features that require root access.</string>
+    <string name="wizard_root_granted">Granted (uid=0 verified)</string>
+    <string name="wizard_root_denied">Denied or unavailable</string>
+    <string name="wizard_root_pending">Authorization required</string>
+    <string name="wizard_root_btn_grant">Authorize Root</string>
+    <string name="wizard_root_btn_retry">Retry Root</string>
+
+    <string name="wizard_notif_title">Notification Permission</string>
+    <string name="wizard_notif_desc">Required on Android 13+ to display real-time battery notifications and background foreground telemetry when enabled.</string>
+    <string name="wizard_notif_btn_grant">Grant Permission</string>
+    <string name="wizard_notif_btn_settings">Open Settings</string>
+
+    <string name="wizard_xposed_title">Xposed / LSPosed Integration (Optional)</string>
+    <string name="wizard_xposed_desc">Optional. Only required for modifying native HyperOS Security Center Battery Protection menus. Main HBI dashboard works independently without it.</string>
+    <string name="wizard_xposed_not_installed">Module or Xposed manager unavailable</string>
+    <string name="wizard_xposed_not_enabled">Module installed, not enabled in manager</string>
+    <string name="wizard_xposed_no_scope">Module enabled, Security Center scope missing</string>
+    <string name="wizard_xposed_not_loaded">Enabled &amp; scoped; Security Center stopped (loads on next start)</string>
+    <string name="wizard_xposed_running_unverified">Security Center running; module activation unverified</string>
+    <string name="wizard_xposed_active">Active in Security Center (%1$s)</string>
+    <string name="wizard_xposed_skipped">Skipped (optional)</string>
+    <string name="wizard_xposed_btn_manager">Open Manager</string>
+    <string name="wizard_xposed_btn_manual">Manual Guide</string>
+    <string name="wizard_xposed_btn_restart_sc">Restart Security Center</string>
+    <string name="wizard_xposed_btn_skip">Skip</string>
+    <string name="wizard_xposed_btn_unskip">Enable Check</string>
+    <string name="wizard_xposed_manual_title">Manual Xposed Activation</string>
+    <string name="wizard_xposed_manual_msg">1. Open your Xposed/LSPosed/Vector Manager.\n2. Enable Hyper Battery Info.\n3. Check Security Center (com.miui.securitycenter) in Scope.\n4. Return here and tap Refresh Status.</string>
+
+    <string name="wizard_sc_restart_title">Restart Security Center?</string>
+    <string name="wizard_sc_restart_msg">Security Center (com.miui.securitycenter) will be stopped cleanly in the background without opening its window. The HBI module will load the next time Security Center starts. Unrelated system processes and your device will not be restarted.</string>
+    <string name="wizard_sc_restart_confirm">Stop Process</string>
+    <string name="wizard_sc_restarting">Stopping Security Center…</string>
+    <string name="wizard_sc_restart_ok">Module confirmed loaded in the new Security Center process.</string>
+    <string name="wizard_sc_restart_stopped_waiting">Restart command completed; Security Center is not yet running. HBI will load on its next start.</string>
+    <string name="wizard_sc_restart_unverified">Security Center process is running (PID %1$s), module activation still unverified.</string>
+    <string name="wizard_sc_restart_reloaded">Security Center process stopped. HBI will load the next time Security Center opens.</string>
+    <string name="wizard_sc_restart_failed">Could not stop Security Center cleanly. Please try again or tap Refresh Status.</string>
+    <string name="wizard_sc_restart_blocked">Module must be enabled and scoped for Security Center before restarting.</string>
 </resources>

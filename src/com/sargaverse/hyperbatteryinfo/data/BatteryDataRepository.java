@@ -7,12 +7,26 @@ import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Looper;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.InputStreamReader;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * BatteryDataRepository - Centralized single source of truth for all battery telemetry.
@@ -103,10 +117,90 @@ public class BatteryDataRepository {
     private static final String BMS_PATH = "/sys/class/power_supply/bms/";
     private static final String BATT_PATH = "/sys/class/power_supply/battery/";
 
-    // Cache management
-    private ComprehensiveBatteryData mCachedData;
-    private long mLastFetchTime = 0;
+    // Cache & single-flight management
+    private final Object mSingleFlightLock = new Object();
+    private InFlightAcquisition mInFlight;
+    private volatile ComprehensiveBatteryData mCachedData;
+    private volatile long mLastFetchTime = 0;
+    private volatile boolean mLastBatchIncomplete = false;
     private static final long CACHE_EXPIRY_MS = 800; // 0.8s throttle so 1s ticks always get fresh timestamps
+    private static final long ROOT_BATCH_TIMEOUT_MS = 1400L;
+    private static final long ROOT_NODE_TIMEOUT_MS = 300L;
+    private static final long NODE_BLACKLIST_COOLDOWN_MS = 30000L;
+    private static final String BATCH_EOF_SENTINEL = "__HBI_BATCH_EOF__";
+
+    // Bounded stdout reader pool so a blocked kernel sysfs read can never permanently occupy the root I/O worker.
+    private static final ExecutorService sRootReaderPool = new ThreadPoolExecutor(
+            0, 6, 30L, TimeUnit.SECONDS,
+            new SynchronousQueue<>(),
+            new ThreadFactory() {
+                private final AtomicInteger idx = new AtomicInteger(1);
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "HBI-RootReader-" + idx.getAndIncrement());
+                    t.setDaemon(true);
+                    return t;
+                }
+            },
+            new ThreadPoolExecutor.AbortPolicy()
+    );
+
+    private static final ConcurrentHashMap<String, Long> sNodeCooldownUntil = new ConcurrentHashMap<>();
+
+    // Verification & performance counters
+    private static final AtomicLong sMainThreadRootCalls = new AtomicLong(0);
+    private static final AtomicLong sMainThreadRepoCalls = new AtomicLong(0);
+    private static final AtomicInteger sActiveAcquisitions = new AtomicInteger(0);
+    private static final AtomicInteger sMaxConcurrentAcquisitions = new AtomicInteger(0);
+    private static final AtomicLong sSingleFlightCoalescedCount = new AtomicLong(0);
+    private static final AtomicLong sRootExecCount = new AtomicLong(0);
+    private static final AtomicLong sRootTimeoutCount = new AtomicLong(0);
+
+    private static final class InFlightAcquisition {
+        final CountDownLatch latch = new CountDownLatch(1);
+        volatile ComprehensiveBatteryData result;
+        volatile boolean incomplete;
+    }
+
+    private static final class AcquireContext {
+        final boolean allowRoot;
+        boolean batchIncomplete = false;
+        int rootTimeoutsInCycle = 0;
+
+        AcquireContext(boolean allowRoot) {
+            this.allowRoot = allowRoot;
+        }
+    }
+
+    private static final class RootExecResult {
+        final String output;
+        final boolean timedOut;
+        final boolean complete;
+
+        RootExecResult(String output, boolean timedOut, boolean complete) {
+            this.output = output;
+            this.timedOut = timedOut;
+            this.complete = complete;
+        }
+    }
+
+    public static void resetDiagnosticsCounters() {
+        sMainThreadRootCalls.set(0);
+        sMainThreadRepoCalls.set(0);
+        sActiveAcquisitions.set(0);
+        sMaxConcurrentAcquisitions.set(0);
+        sSingleFlightCoalescedCount.set(0);
+        sRootExecCount.set(0);
+        sRootTimeoutCount.set(0);
+    }
+
+    public static long getMainThreadRootCallsCount() { return sMainThreadRootCalls.get(); }
+    public static long getMainThreadRepoCallsCount() { return sMainThreadRepoCalls.get(); }
+    public static int getMaxConcurrentAcquisitions() { return sMaxConcurrentAcquisitions.get(); }
+    public static long getSingleFlightCoalescedCount() { return sSingleFlightCoalescedCount.get(); }
+    public static long getRootExecCount() { return sRootExecCount.get(); }
+    public static long getRootTimeoutCount() { return sRootTimeoutCount.get(); }
+    public boolean isLastBatchIncomplete() { return mLastBatchIncomplete; }
 
     public static synchronized BatteryDataRepository getInstance(Context context) {
         if (sInstance == null) {
@@ -120,14 +214,92 @@ public class BatteryDataRepository {
         mBatteryManager = (BatteryManager) context.getSystemService(Context.BATTERY_SERVICE);
     }
 
-    public synchronized ComprehensiveBatteryData getBatteryData() {
-        long now = System.currentTimeMillis();
-        if (mCachedData != null && (now - mLastFetchTime) < CACHE_EXPIRY_MS) {
-            return mCachedData;
+    /**
+     * Non-blocking snapshot safe for Main Thread (e.g. initial startForeground() or UI open before async refresh).
+     * Never spawns root processes.
+     */
+    public ComprehensiveBatteryData getQuickNonBlockingBatteryData() {
+        ComprehensiveBatteryData cached = mCachedData;
+        if (cached != null) {
+            return cached;
+        }
+        return acquireBatteryDataInternal(new AcquireContext(false));
+    }
+
+    public ComprehensiveBatteryData getBatteryData() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            sMainThreadRepoCalls.incrementAndGet();
+            return getQuickNonBlockingBatteryData();
         }
 
+        long now = System.currentTimeMillis();
+        InFlightAcquisition joinTarget = null;
+        InFlightAcquisition mine = null;
+
+        synchronized (mSingleFlightLock) {
+            if (mCachedData != null && !mLastBatchIncomplete && (now - mLastFetchTime) < CACHE_EXPIRY_MS) {
+                return mCachedData;
+            }
+            if (mInFlight != null) {
+                joinTarget = mInFlight;
+                sSingleFlightCoalescedCount.incrementAndGet();
+            } else {
+                mine = new InFlightAcquisition();
+                mInFlight = mine;
+            }
+        }
+
+        if (joinTarget != null) {
+            try {
+                joinTarget.latch.await(ROOT_BATCH_TIMEOUT_MS + 1000L, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+            if (joinTarget.result != null) {
+                return joinTarget.result;
+            }
+            return getQuickNonBlockingBatteryData();
+        }
+
+        int concurrent = sActiveAcquisitions.incrementAndGet();
+        while (true) {
+            int prevMax = sMaxConcurrentAcquisitions.get();
+            if (concurrent <= prevMax || sMaxConcurrentAcquisitions.compareAndSet(prevMax, concurrent)) {
+                break;
+            }
+        }
+
+        AcquireContext acqCtx = new AcquireContext(true);
+        ComprehensiveBatteryData data = null;
+        try {
+            data = acquireBatteryDataInternal(acqCtx);
+            mine.result = data;
+            mine.incomplete = acqCtx.batchIncomplete;
+            if (data != null && !acqCtx.batchIncomplete) {
+                mCachedData = data;
+                mLastFetchTime = System.currentTimeMillis();
+                mLastBatchIncomplete = false;
+            } else if (acqCtx.batchIncomplete) {
+                mLastBatchIncomplete = true;
+            }
+            return data != null ? data : getQuickNonBlockingBatteryData();
+        } finally {
+            sActiveAcquisitions.decrementAndGet();
+            mine.latch.countDown();
+            synchronized (mSingleFlightLock) {
+                if (mInFlight == mine) {
+                    mInFlight = null;
+                }
+            }
+        }
+    }
+
+    private ComprehensiveBatteryData acquireBatteryDataInternal(AcquireContext acqCtx) {
+        long now = System.currentTimeMillis();
         ComprehensiveBatteryData data = new ComprehensiveBatteryData();
         data.timestamp = now;
+
+        Map<String, String> rootBatch = acqCtx.allowRoot ? fetchRootBatchMap(acqCtx) : null;
 
         // 1. Read sticky BatteryManager intent
         Intent stickyIntent = mContext.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
@@ -143,7 +315,7 @@ public class BatteryDataRepository {
         if (rawLevel >= 0 && rawLevel <= 100) {
             data.level = new BatteryMetric<>(rawLevel, "%", "BatteryManager", DataStatus.VALID);
         } else {
-            long sysfsCap = readSysfsPositiveLong("capacity");
+            long sysfsCap = readSysfsPositiveLong("capacity", acqCtx, rootBatch);
             if (sysfsCap >= 0 && sysfsCap <= 100) {
                 data.level = new BatteryMetric<>((int) sysfsCap, "%", "sysfs:capacity", DataStatus.VALID);
             } else {
@@ -170,8 +342,8 @@ public class BatteryDataRepository {
             }
         }
         if ("Unknown".equals(statusStr)) {
-            String s = readSysfsString(BATT_PATH + "status");
-            if (s == null) s = readSysfsString(BMS_PATH + "status");
+            String s = readSysfsString(BATT_PATH + "status", acqCtx, rootBatch, "batt_status");
+            if (s == null) s = readSysfsString(BMS_PATH + "status", acqCtx, rootBatch, "bms_status");
             if (s != null && !s.isEmpty()) statusStr = s.trim();
         }
         boolean isCharging = "Charging".equalsIgnoreCase(statusStr);
@@ -187,8 +359,8 @@ public class BatteryDataRepository {
         // Technology
         String tech = stickyIntent != null ? stickyIntent.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY) : null;
         if (tech == null || tech.isEmpty()) {
-            tech = readSysfsString(BATT_PATH + "technology");
-            if (tech == null) tech = readSysfsString(BMS_PATH + "technology");
+            tech = readSysfsString(BATT_PATH + "technology", acqCtx, rootBatch, "batt_tech");
+            if (tech == null) tech = readSysfsString(BMS_PATH + "technology", acqCtx, rootBatch, "bms_tech");
         }
         data.technology = new BatteryMetric<>(tech != null && !tech.isEmpty() ? tech : "Li-poly", "", "Hardware", DataStatus.VALID);
 
@@ -197,12 +369,12 @@ public class BatteryDataRepository {
         // or bms/charge_full_design or battery/charge_full_design (in µAh, e.g. 6500000)
         long designMah = -1;
         String designSource = "sysfs";
-        long rawDesign = readSysfsPositiveLong("design_capacity");
+        long rawDesign = readSysfsPositiveLong("design_capacity", acqCtx, rootBatch);
         if (rawDesign > 1000 && rawDesign < 30000) {
             designMah = rawDesign; // already in mAh
             designSource = "bms:design_capacity";
         } else {
-            rawDesign = readSysfsPositiveLong("charge_full_design");
+            rawDesign = readSysfsPositiveLong("charge_full_design", acqCtx, rootBatch);
             if (rawDesign > 100000) {
                 designMah = rawDesign / 1000; // µAh -> mAh
                 designSource = "sysfs:charge_full_design";
@@ -223,12 +395,12 @@ public class BatteryDataRepository {
         // or bms/charge_full / battery/charge_full (in µAh, e.g. 5826000)
         long fullMah = -1;
         String fullSource = "sysfs";
-        long rawFcc = readSysfsPositiveLong("fcc");
+        long rawFcc = readSysfsPositiveLong("fcc", acqCtx, rootBatch);
         if (rawFcc > 1000 && rawFcc < 30000) {
             fullMah = rawFcc;
             fullSource = "bms:fcc";
         } else {
-            long rawFull = readSysfsPositiveLong("charge_full");
+            long rawFull = readSysfsPositiveLong("charge_full", acqCtx, rootBatch);
             if (rawFull > 100000) {
                 fullMah = rawFull / 1000; // µAh -> mAh
                 fullSource = "sysfs:charge_full";
@@ -249,12 +421,12 @@ public class BatteryDataRepository {
         // or BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER (in µAh)
         long remainMah = -1;
         String remainSource = "sysfs";
-        long rawRm = readSysfsPositiveLong("rm");
+        long rawRm = readSysfsPositiveLong("rm", acqCtx, rootBatch);
         if (rawRm > 0 && rawRm < 30000) {
             remainMah = rawRm;
             remainSource = "bms:rm";
         } else {
-            long rawCounter = readSysfsPositiveLong("charge_counter");
+            long rawCounter = readSysfsPositiveLong("charge_counter", acqCtx, rootBatch);
             if (rawCounter <= 0 && mBatteryManager != null) {
                 rawCounter = mBatteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
             }
@@ -293,7 +465,7 @@ public class BatteryDataRepository {
 
         // 6. Option A — Dual Telemetry Battery Health Resolution
         // A. Hardware BMS SOH (TI BQ28Z610 Impedance Track™)
-        data.hardwareBmsSoh = readHardwareBmsSoh();
+        data.hardwareBmsSoh = readHardwareBmsSoh(acqCtx, rootBatch);
 
         // B. Capacity-Based Health (Coulomb Ratio FCC / Design)
         if (data.designCapacity.isValid() && data.estimatedFullCapacity.isValid() && data.designCapacity.value > 0) {
@@ -310,7 +482,7 @@ public class BatteryDataRepository {
         }
 
         // C. HyperOS System Health (Official Xiaomi Anti-Aging Algorithm)
-        data.systemHealth = readHyperOSSystemHealth(mContext);
+        data.systemHealth = readHyperOSSystemHealth(mContext, acqCtx, rootBatch);
 
         // D. Primary Health Resolution with Strict Transparency & Fallback
         if (data.systemHealth != null && data.systemHealth.isValid()) {
@@ -355,7 +527,7 @@ public class BatteryDataRepository {
 
         // 7. Cycle Count
         // Check bms/cycle_count or battery/cycle_count
-        long rawCycles = readSysfsLongBoth("cycle_count");
+        long rawCycles = readSysfsLongBoth("cycle_count", acqCtx, rootBatch);
         if (rawCycles < 0 && Build.VERSION.SDK_INT >= 34 && mBatteryManager != null) {
             try {
                 rawCycles = mBatteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS); // fallback
@@ -368,9 +540,9 @@ public class BatteryDataRepository {
         }
 
         // 8. Serial Number
-        String sn = readSysfsString(BATT_PATH + "batt_sn");
+        String sn = readSysfsString(BATT_PATH + "batt_sn", acqCtx, rootBatch, "batt_sn");
         if (sn == null || sn.isEmpty() || "N/A".equalsIgnoreCase(sn) || "0".equals(sn)) {
-            sn = readSysfsString(BATT_PATH + "soh_sn");
+            sn = readSysfsString(BATT_PATH + "soh_sn", acqCtx, rootBatch, "soh_sn");
         }
         if (sn != null && !sn.trim().isEmpty() && !"N/A".equalsIgnoreCase(sn)) {
             data.serialNumber = new BatteryMetric<>(sn.trim(), "", "Hardware ROM", DataStatus.VALID);
@@ -379,8 +551,8 @@ public class BatteryDataRepository {
         }
 
         // 9. Model Name
-        String model = readSysfsString(BATT_PATH + "model_name");
-        if (model == null) model = readSysfsString(BMS_PATH + "model_name");
+        String model = readSysfsString(BATT_PATH + "model_name", acqCtx, rootBatch, "batt_model");
+        if (model == null) model = readSysfsString(BMS_PATH + "model_name", acqCtx, rootBatch, "bms_model");
         data.modelName = new BatteryMetric<>(model != null && !model.isEmpty() ? model.trim() : "POCO Battery Pack", "", "Hardware", DataStatus.VALID);
 
         // 10. Temperature (°C)
@@ -390,7 +562,7 @@ public class BatteryDataRepository {
             if (rawT > 0) tempDeg = rawT / 10.0;
         }
         if (tempDeg < -50) {
-            long tVal = readSysfsPositiveLong("temp");
+            long tVal = readSysfsPositiveLong("temp", acqCtx, rootBatch);
             if (tVal > 1000) tempDeg = tVal / 1000.0;
             else if (tVal > 0) tempDeg = tVal / 10.0;
         }
@@ -407,7 +579,7 @@ public class BatteryDataRepository {
             if (rawV > 0) voltV = rawV / 1000.0;
         }
         if (voltV <= 0.0) {
-            long rawV = readSysfsPositiveLong("voltage_now");
+            long rawV = readSysfsPositiveLong("voltage_now", acqCtx, rootBatch);
             if (rawV > 1000000) voltV = rawV / 1000000.0;
             else if (rawV > 1000) voltV = rawV / 1000.0;
         }
@@ -419,7 +591,7 @@ public class BatteryDataRepository {
         // Discharging: Current negative (-), Power negative (-), Voltage strictly POSITIVE (+)
         // Charging: Current positive (+), Power positive (+), Voltage remains POSITIVE (+)
         double rawCurMa = 0.0;
-        long curUa = readSysfsLongBoth("current_now");
+        long curUa = readSysfsLongBoth("current_now", acqCtx, rootBatch);
         if (curUa == -1 && mBatteryManager != null) {
             curUa = mBatteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
         }
@@ -446,8 +618,6 @@ public class BatteryDataRepository {
         // 13. CPU & GPU Temperatures
         readThermalSensors(data);
 
-        mCachedData = data;
-        mLastFetchTime = now;
         return data;
     }
 
@@ -481,37 +651,170 @@ public class BatteryDataRepository {
         data.gpuTemperature = new BatteryMetric<>(gpuT > 0 ? gpuT : (data.temperature.value + 3.0), "°C", "Thermal Zone", DataStatus.VALID);
     }
 
-    // --- Sysfs Multi-Source Reading with Root Fallback ---
+    // --- Sysfs Multi-Source Reading with Bounded, Isolated Root Fallback ---
 
-    private long readSysfsPositiveLong(String nodeName) {
-        // Try BMS first
+    private static final String[][] BATCH_NODES = {
+            {"bms_design_capacity", BMS_PATH + "design_capacity"},
+            {"batt_design_capacity", BATT_PATH + "design_capacity"},
+            {"bms_charge_full_design", BMS_PATH + "charge_full_design"},
+            {"batt_charge_full_design", BATT_PATH + "charge_full_design"},
+            {"bms_fcc", BMS_PATH + "fcc"},
+            {"batt_fcc", BATT_PATH + "fcc"},
+            {"bms_charge_full", BMS_PATH + "charge_full"},
+            {"batt_charge_full", BATT_PATH + "charge_full"},
+            {"bms_rm", BMS_PATH + "rm"},
+            {"batt_rm", BATT_PATH + "rm"},
+            {"bms_charge_counter", BMS_PATH + "charge_counter"},
+            {"batt_charge_counter", BATT_PATH + "charge_counter"},
+            {"bms_soh", BMS_PATH + "soh"},
+            {"batt_soh", BATT_PATH + "soh"},
+            {"bms_soh_new", BMS_PATH + "soh_new"},
+            {"batt_soh_new", BATT_PATH + "soh_new"},
+            {"bms_ui_soh", BMS_PATH + "device/ui_soh"},
+            {"strategy_soh_new", "/sys/class/xm_power/fuelgauge/strategy_fg/soh_new"},
+            {"bms_battery_soh", BMS_PATH + "battery_soh"},
+            {"batt_battery_soh", BATT_PATH + "battery_soh"},
+            {"bms_cycle_count", BMS_PATH + "cycle_count"},
+            {"batt_cycle_count", BATT_PATH + "cycle_count"},
+            {"bms_current_now", BMS_PATH + "current_now"},
+            {"batt_current_now", BATT_PATH + "current_now"},
+            {"batt_sn", BATT_PATH + "batt_sn"},
+            {"soh_sn", BATT_PATH + "soh_sn"},
+            {"batt_model", BATT_PATH + "model_name"},
+            {"bms_model", BMS_PATH + "model_name"}
+    };
+
+    private static boolean isNodeBlacklisted(String path, long now) {
+        Long until = sNodeCooldownUntil.get(path);
+        if (until == null) return false;
+        if (now >= until) {
+            sNodeCooldownUntil.remove(path, until);
+            return false;
+        }
+        return true;
+    }
+
+    private Map<String, String> fetchRootBatchMap(AcquireContext acqCtx) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            sMainThreadRootCalls.incrementAndGet();
+            return null;
+        }
+        long now = System.currentTimeMillis();
+        StringBuilder cmd = new StringBuilder();
+        boolean anyUnreadable = false;
+        for (String[] entry : BATCH_NODES) {
+            String key = entry[0];
+            String path = entry[1];
+            File f = new File(path);
+            if (f.exists() && f.canRead()) {
+                continue;
+            }
+            if (isNodeBlacklisted(path, now)) {
+                continue;
+            }
+            anyUnreadable = true;
+            cmd.append("if [ -r ").append(path).append(" ]; then printf '").append(key)
+               .append("=%s\\n' \"$(head -n 1 ").append(path).append(" 2>/dev/null)\"; fi; ");
+        }
+        if (!anyUnreadable) {
+            return new HashMap<>();
+        }
+        cmd.append("echo ").append(BATCH_EOF_SENTINEL);
+
+        RootExecResult res = execRootBounded(cmd.toString(), ROOT_BATCH_TIMEOUT_MS);
+        if (res.timedOut || !res.complete) {
+            // Do not treat timed-out or incomplete batch output as fresh successful telemetry.
+            acqCtx.batchIncomplete = true;
+            return null;
+        }
+
+        Map<String, String> map = new HashMap<>();
+        if (res.output != null) {
+            String[] lines = res.output.split("\n");
+            for (String line : lines) {
+                if (BATCH_EOF_SENTINEL.equals(line.trim())) continue;
+                int eq = line.indexOf('=');
+                if (eq > 0) {
+                    String k = line.substring(0, eq).trim();
+                    String v = line.substring(eq + 1).trim();
+                    if (!v.isEmpty()) {
+                        map.put(k, v);
+                    }
+                }
+            }
+        }
+        return map;
+    }
+
+    private long readSysfsPositiveLong(String nodeName, AcquireContext acqCtx, Map<String, String> rootBatch) {
         long val = readPositiveNumber(new File(BMS_PATH + nodeName));
         if (val > 0) return val;
 
-        // Try Battery sysfs
         val = readPositiveNumber(new File(BATT_PATH + nodeName));
         if (val > 0) return val;
 
-        // Try root shell fallback if permission denied
-        return readPositiveNumberViaRoot(nodeName);
+        if (!acqCtx.allowRoot) return -1;
+
+        if (rootBatch != null) {
+            long bmsVal = parsePositiveLong(rootBatch.get("bms_" + nodeName));
+            if (bmsVal > 0) return bmsVal;
+            long battVal = parsePositiveLong(rootBatch.get("batt_" + nodeName));
+            if (battVal > 0) return battVal;
+            return -1;
+        }
+        return readPositiveNumberViaRoot(nodeName, acqCtx);
     }
 
-    private long readSysfsLongBoth(String nodeName) {
+    private long readSysfsLongBoth(String nodeName, AcquireContext acqCtx, Map<String, String> rootBatch) {
         long val = readAnyNumber(new File(BMS_PATH + nodeName));
         if (val != -1) return val;
         val = readAnyNumber(new File(BATT_PATH + nodeName));
         if (val != -1) return val;
-        return readAnyNumberViaRoot(nodeName);
+
+        if (!acqCtx.allowRoot) return -1;
+
+        if (rootBatch != null) {
+            Long bmsVal = parseAnyLong(rootBatch.get("bms_" + nodeName));
+            if (bmsVal != null) return bmsVal;
+            Long battVal = parseAnyLong(rootBatch.get("batt_" + nodeName));
+            if (battVal != null) return battVal;
+            return -1;
+        }
+        return readAnyNumberViaRoot(nodeName, acqCtx);
     }
 
-    private static String readSysfsString(String path) {
+    private static String readSysfsString(String path, AcquireContext acqCtx, Map<String, String> rootBatch, String batchKey) {
         File file = new File(path);
         if (file.exists() && file.canRead()) {
             String line = readFirstLine(file);
             if (line != null && !line.trim().isEmpty()) return line.trim();
         }
-        // Root fallback
-        return readStringViaRoot(path);
+        if (!acqCtx.allowRoot) return null;
+
+        if (rootBatch != null) {
+            String val = rootBatch.get(batchKey);
+            return (val != null && !val.trim().isEmpty()) ? val.trim() : null;
+        }
+        return readStringViaRoot(path, acqCtx);
+    }
+
+    private static long parsePositiveLong(String val) {
+        if (val == null) return -1;
+        try {
+            long v = Long.parseLong(val.trim());
+            return v > 0 ? v : -1;
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
+    private static Long parseAnyLong(String val) {
+        if (val == null) return null;
+        try {
+            return Long.parseLong(val.trim());
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private static long readPositiveNumber(File file) {
@@ -555,57 +858,141 @@ public class BatteryDataRepository {
         return 0;
     }
 
-    // --- Fast Root Fallbacks for SELinux Enforcing ---
+    // --- Bounded, Isolated Root Fallbacks for SELinux Enforcing ---
 
-    private static long readPositiveNumberViaRoot(String nodeName) {
-        String res = execRootCmd("cat " + BMS_PATH + nodeName + " 2>/dev/null || cat " + BATT_PATH + nodeName + " 2>/dev/null");
-        if (res != null) {
-            try {
-                long v = Long.parseLong(res.trim());
-                return v > 0 ? v : -1;
-            } catch (Throwable ignored) {}
-        }
-        return -1;
+    private static long readPositiveNumberViaRoot(String nodeName, AcquireContext acqCtx) {
+        String bmsRes = readIsolatedNodeViaRoot(BMS_PATH + nodeName, acqCtx);
+        long v = parsePositiveLong(bmsRes);
+        if (v > 0) return v;
+        String battRes = readIsolatedNodeViaRoot(BATT_PATH + nodeName, acqCtx);
+        return parsePositiveLong(battRes);
     }
 
-    private static long readAnyNumberViaRoot(String nodeName) {
-        String res = execRootCmd("cat " + BMS_PATH + nodeName + " 2>/dev/null || cat " + BATT_PATH + nodeName + " 2>/dev/null");
-        if (res != null) {
-            try {
-                return Long.parseLong(res.trim());
-            } catch (Throwable ignored) {}
-        }
-        return -1;
+    private static long readAnyNumberViaRoot(String nodeName, AcquireContext acqCtx) {
+        String bmsRes = readIsolatedNodeViaRoot(BMS_PATH + nodeName, acqCtx);
+        Long v = parseAnyLong(bmsRes);
+        if (v != null) return v;
+        String battRes = readIsolatedNodeViaRoot(BATT_PATH + nodeName, acqCtx);
+        v = parseAnyLong(battRes);
+        return v != null ? v : -1;
     }
 
-    private static String readStringViaRoot(String path) {
-        return execRootCmd("cat " + path + " 2>/dev/null");
+    private static String readStringViaRoot(String path, AcquireContext acqCtx) {
+        return readIsolatedNodeViaRoot(path, acqCtx);
     }
 
-    private static String execRootCmd(String cmd) {
-        try {
-            Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd});
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-                String line = reader.readLine();
-                p.waitFor();
-                return line != null ? line.trim() : null;
-            }
-        } catch (Throwable ignored) {
+    private static String readIsolatedNodeViaRoot(String path, AcquireContext acqCtx) {
+        if (acqCtx.rootTimeoutsInCycle >= 2) {
             return null;
+        }
+        long now = System.currentTimeMillis();
+        if (isNodeBlacklisted(path, now)) {
+            return null;
+        }
+        RootExecResult res = execRootBounded(
+                "head -n 1 " + path + " 2>/dev/null && echo " + BATCH_EOF_SENTINEL,
+                ROOT_NODE_TIMEOUT_MS
+        );
+        if (res.timedOut) {
+            acqCtx.rootTimeoutsInCycle++;
+            acqCtx.batchIncomplete = true;
+            sNodeCooldownUntil.put(path, System.currentTimeMillis() + NODE_BLACKLIST_COOLDOWN_MS);
+            return null;
+        }
+        if (!res.complete || res.output == null) {
+            return null;
+        }
+        String[] lines = res.output.split("\n");
+        if (lines.length == 0) return null;
+        String first = lines[0].trim();
+        if (first.isEmpty() || BATCH_EOF_SENTINEL.equals(first)) return null;
+        return first;
+    }
+
+    /**
+     * Harmless privileged verification helper reusing bounded root execution.
+     * Triggers root manager prompt when ungranted; returns true iff stdout confirms uid=0.
+     */
+    public static boolean verifyRootAccess() {
+        RootExecResult res = execRootBounded("id && echo " + BATCH_EOF_SENTINEL, 2500L);
+        return !res.timedOut && res.complete && res.output != null && res.output.contains("uid=0");
+    }
+
+    /**
+     * Bounded root utility command execution for setup/framework status queries and confirmed service restarts.
+     */
+    public static String execPrivilegedUtility(String cmd, long timeoutMs) {
+        if (cmd == null || cmd.trim().isEmpty()) return null;
+        RootExecResult res = execRootBounded(cmd + "; echo " + BATCH_EOF_SENTINEL, timeoutMs);
+        if (res.timedOut || !res.complete || res.output == null) {
+            return null;
+        }
+        int idx = res.output.lastIndexOf(BATCH_EOF_SENTINEL);
+        return (idx >= 0 ? res.output.substring(0, idx) : res.output).trim();
+    }
+
+    private static RootExecResult execRootBounded(String cmd, long timeoutMs) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            sMainThreadRootCalls.incrementAndGet();
+            return new RootExecResult(null, false, false);
+        }
+        sRootExecCount.incrementAndGet();
+        Process p = null;
+        Future<String> readerFuture = null;
+        try {
+            p = new ProcessBuilder("su", "-c", cmd)
+                    .redirectErrorStream(false)
+                    .start();
+            try {
+                p.getOutputStream().close();
+            } catch (Throwable ignored) {}
+
+            final Process proc = p;
+            readerFuture = sRootReaderPool.submit(() -> {
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
+                    String line;
+                    int chars = 0;
+                    while ((line = reader.readLine()) != null) {
+                        sb.append(line).append('\n');
+                        chars += line.length() + 1;
+                        if (chars >= 8192) break;
+                    }
+                }
+                return sb.toString();
+            });
+
+            String output = readerFuture.get(timeoutMs, TimeUnit.MILLISECONDS);
+            p.waitFor(150L, TimeUnit.MILLISECONDS);
+            boolean complete = output != null && output.contains(BATCH_EOF_SENTINEL);
+            return new RootExecResult(output, false, complete);
+        } catch (TimeoutException te) {
+            sRootTimeoutCount.incrementAndGet();
+            if (readerFuture != null) readerFuture.cancel(true);
+            if (p != null) {
+                try { p.destroyForcibly(); } catch (Throwable ignored) {}
+            }
+            return new RootExecResult(null, true, false);
+        } catch (Throwable t) {
+            if (readerFuture != null) readerFuture.cancel(true);
+            if (p != null) {
+                try { p.destroyForcibly(); } catch (Throwable ignored) {}
+            }
+            return new RootExecResult(null, false, false);
         }
     }
 
     // --- Option A: Dual Telemetry Adapters (HyperOS 1, 2, 3, 4 Compatible) ---
 
-    private BatteryMetric<Integer> readHardwareBmsSoh() {
-        long hwSoh = readSysfsPositiveLong("soh");
+    private BatteryMetric<Integer> readHardwareBmsSoh(AcquireContext acqCtx, Map<String, String> rootBatch) {
+        long hwSoh = readSysfsPositiveLong("soh", acqCtx, rootBatch);
         if (hwSoh > 0 && hwSoh <= 100) {
             return new BatteryMetric<>((int) hwSoh, "%", "bms:soh", "TI BQ28Z610 Impedance Track™", DataStatus.VALID);
         }
         return new BatteryMetric<>(null, "%", "None", "None", DataStatus.UNAVAILABLE);
     }
 
-    private BatteryMetric<Integer> readHyperOSSystemHealth(Context context) {
+    private BatteryMetric<Integer> readHyperOSSystemHealth(Context context, AcquireContext acqCtx, Map<String, String> rootBatch) {
         // Tier 1: Query Xiaomi PowerCenter ContentProvider (Official IPC path in HyperOS 1/2/3/4)
         if (context != null) {
             try {
@@ -621,13 +1008,13 @@ public class BatteryDataRepository {
         }
 
         // Tier 2: Read bms/soh_new (HyperOS 2 / 3 / 4 MCA kernel filtered node)
-        long sohNew = readSysfsPositiveLong("soh_new");
+        long sohNew = readSysfsPositiveLong("soh_new", acqCtx, rootBatch);
         if (sohNew > 0 && sohNew <= 100) {
             return new BatteryMetric<>((int) sohNew, "%", "bms:soh_new", "Xiaomi Anti-Aging Kernel Filter", DataStatus.VALID);
         }
 
         // Tier 3: Parse bms/device/ui_soh array (HyperOS 2 / 3 / 4)
-        String uiSohStr = readSysfsString(BMS_PATH + "device/ui_soh");
+        String uiSohStr = readSysfsString(BMS_PATH + "device/ui_soh", acqCtx, rootBatch, "bms_ui_soh");
         if (uiSohStr != null && !uiSohStr.trim().isEmpty()) {
             String[] parts = uiSohStr.trim().split("\\s+");
             if (parts.length > 0) {
@@ -642,8 +1029,10 @@ public class BatteryDataRepository {
 
         // Tier 4: Legacy / Alternate Xiaomi Strategy FG sysfs (HyperOS 1 / early HyperOS 2)
         long strategySoh = readPositiveNumber(new File("/sys/class/xm_power/fuelgauge/strategy_fg/soh_new"));
-        if (strategySoh <= 0) {
-            String res = execRootCmd("cat /sys/class/xm_power/fuelgauge/strategy_fg/soh_new 2>/dev/null");
+        if (strategySoh <= 0 && acqCtx.allowRoot) {
+            String res = (rootBatch != null)
+                    ? rootBatch.get("strategy_soh_new")
+                    : readIsolatedNodeViaRoot("/sys/class/xm_power/fuelgauge/strategy_fg/soh_new", acqCtx);
             if (res != null) {
                 try { strategySoh = Long.parseLong(res.trim()); } catch (Throwable ignored) {}
             }
@@ -652,7 +1041,7 @@ public class BatteryDataRepository {
             return new BatteryMetric<>((int) strategySoh, "%", "strategy_fg:soh_new", "Xiaomi Anti-Aging Kernel Filter", DataStatus.VALID);
         }
 
-        long battSoh = readSysfsPositiveLong("battery_soh");
+        long battSoh = readSysfsPositiveLong("battery_soh", acqCtx, rootBatch);
         if (battSoh > 0 && battSoh <= 100) {
             return new BatteryMetric<>((int) battSoh, "%", "bms:battery_soh", "Xiaomi Anti-Aging Kernel Filter", DataStatus.VALID);
         }

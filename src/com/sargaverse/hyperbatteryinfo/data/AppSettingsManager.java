@@ -43,6 +43,18 @@ public class AppSettingsManager {
     // 4. Telemetry Status Metadata
     private static final String KEY_LAST_TELEMETRY_UPDATE_MS = "last_telemetry_update_ms";
 
+    // 5. First-Run Setup Wizard & Runtime Detection Metadata
+    private static final String KEY_SETUP_WIZARD_COMPLETED = "setup_wizard_completed";
+    private static final String KEY_ROOT_EVER_GRANTED = "setup_root_ever_granted";
+    private static final String KEY_ROOT_DENIED_BY_USER = "setup_root_denied_by_user";
+    private static final String KEY_NOTIF_PERM_ASKED = "setup_notif_perm_asked";
+    private static final String KEY_XPOSED_SKIPPED = "setup_xposed_skipped";
+    private static final String KEY_LAST_SC_RESTART_MS = "setup_last_sc_restart_ms";
+    private static final String KEY_XPOSED_HB_PID = "xposed_hb_pid";
+    private static final String KEY_XPOSED_HB_PROCESS = "xposed_hb_process";
+    private static final String KEY_XPOSED_HB_BOOT_COUNT = "xposed_hb_boot_count";
+    private static final String KEY_XPOSED_HB_TIME_MS = "xposed_hb_time_ms";
+
     private static AppSettingsManager sInstance;
     private final SharedPreferences mPrefs;
 
@@ -252,5 +264,89 @@ public class AppSettingsManager {
 
     public void setLastTelemetryUpdateMs(long timestampMs) {
         mPrefs.edit().putLong(KEY_LAST_TELEMETRY_UPDATE_MS, timestampMs).apply();
+    }
+
+    // --- Section 5: First-Run Setup Wizard & Runtime Metadata ---
+
+    public boolean isSetupWizardCompleted() {
+        return mPrefs.getBoolean(KEY_SETUP_WIZARD_COMPLETED, false);
+    }
+
+    public void setSetupWizardCompleted(boolean completed) {
+        mPrefs.edit().putBoolean(KEY_SETUP_WIZARD_COMPLETED, completed).apply();
+    }
+
+    public boolean wasRootEverGranted() {
+        return mPrefs.getBoolean(KEY_ROOT_EVER_GRANTED, false);
+    }
+
+    public void setRootEverGranted(boolean granted) {
+        mPrefs.edit().putBoolean(KEY_ROOT_EVER_GRANTED, granted).apply();
+    }
+
+    public boolean isRootDeniedByUser() {
+        return mPrefs.getBoolean(KEY_ROOT_DENIED_BY_USER, false);
+    }
+
+    public void setRootDeniedByUser(boolean denied) {
+        mPrefs.edit().putBoolean(KEY_ROOT_DENIED_BY_USER, denied).apply();
+    }
+
+    public boolean wasNotifPermAsked() {
+        return mPrefs.getBoolean(KEY_NOTIF_PERM_ASKED, false);
+    }
+
+    public void setNotifPermAsked(boolean asked) {
+        mPrefs.edit().putBoolean(KEY_NOTIF_PERM_ASKED, asked).apply();
+    }
+
+    public boolean isXposedSkipped() {
+        return mPrefs.getBoolean(KEY_XPOSED_SKIPPED, false);
+    }
+
+    public void setXposedSkipped(boolean skipped) {
+        mPrefs.edit().putBoolean(KEY_XPOSED_SKIPPED, skipped).apply();
+    }
+
+    public long getLastSecurityCenterRestartMs() {
+        return mPrefs.getLong(KEY_LAST_SC_RESTART_MS, 0L);
+    }
+
+    public void setLastSecurityCenterRestartMs(long tsMs) {
+        mPrefs.edit().putLong(KEY_LAST_SC_RESTART_MS, tsMs).apply();
+    }
+
+    public void recordXposedHeartbeat(int pid, String processName, int bootCount, long timeMs) {
+        mPrefs.edit()
+                .putInt(KEY_XPOSED_HB_PID, pid)
+                .putString(KEY_XPOSED_HB_PROCESS, processName != null ? processName : "")
+                .putInt(KEY_XPOSED_HB_BOOT_COUNT, bootCount)
+                .putLong(KEY_XPOSED_HB_TIME_MS, timeMs)
+                .commit();
+    }
+
+    public void clearXposedHeartbeat() {
+        mPrefs.edit()
+                .remove(KEY_XPOSED_HB_PID)
+                .remove(KEY_XPOSED_HB_PROCESS)
+                .remove(KEY_XPOSED_HB_BOOT_COUNT)
+                .remove(KEY_XPOSED_HB_TIME_MS)
+                .commit();
+    }
+
+    public int getXposedHeartbeatPid() {
+        return mPrefs.getInt(KEY_XPOSED_HB_PID, -1);
+    }
+
+    public String getXposedHeartbeatProcess() {
+        return mPrefs.getString(KEY_XPOSED_HB_PROCESS, "");
+    }
+
+    public int getXposedHeartbeatBootCount() {
+        return mPrefs.getInt(KEY_XPOSED_HB_BOOT_COUNT, -1);
+    }
+
+    public long getXposedHeartbeatTimeMs() {
+        return mPrefs.getLong(KEY_XPOSED_HB_TIME_MS, 0L);
     }
 }

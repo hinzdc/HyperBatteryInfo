@@ -112,13 +112,6 @@ def align(src,dst,a=4):^
 pkg();align('build/unsigned.apk','build/aligned.apk')"
 if errorlevel 1 exit /b 1
 
-if not exist debug.keystore (
-    keytool -genkey -v -keystore debug.keystore ^
-      -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 ^
-      -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-    if errorlevel 1 exit /b 1
-)
-
 REM Extract versionName from AndroidManifest.xml using PowerShell
 for /f "delims=" %%v in ('powershell -NoProfile -Command "(Select-String -Path AndroidManifest.xml -Pattern 'android:versionName=""([^""]+)""').Matches[0].Groups[1].Value"') do (
     set "VERSION_NAME=%%v"
@@ -128,9 +121,31 @@ if "%VERSION_NAME%"=="" set "VERSION_NAME=unknown"
 set "APK_NAME=HyperBatteryInfo-v%VERSION_NAME%.apk"
 set "APK_PATH=build\%APK_NAME%"
 
-call "%APKSIGNER%" sign --ks debug.keystore --ks-pass pass:android --out "%APK_PATH%" build\aligned.apk
-if errorlevel 1 exit /b 1
-call "%APKSIGNER%" verify "%APK_PATH%"
+set "RELEASE_PROPS=%HBI_RELEASE_PROPS%"
+if "%RELEASE_PROPS%"=="" set "RELEASE_PROPS=%USERPROFILE%\.android\sargaverse-release.properties"
+
+if /I not "%~1"=="--debug" if exist "%RELEASE_PROPS%" (
+    echo [SIGN] Using production release keystore from %RELEASE_PROPS%
+    for /f "usebackq tokens=1,* delims==" %%a in ("%RELEASE_PROPS%") do (
+        if /I "%%a"=="storeFile" set "KS_FILE=%%b"
+        if /I "%%a"=="keyAlias" set "KS_ALIAS=%%b"
+    )
+    powershell -NoProfile -Command "$p = Get-Content '%RELEASE_PROPS%' | Where-Object { $_ -match '=' } | ForEach-Object { $kv = $_ -split '=',2; @{ $kv[0].Trim() = $kv[1].Trim() } }; [System.IO.File]::WriteAllText('build\.ks_pass', $p['storePassword']); [System.IO.File]::WriteAllText('build\.key_pass', $p['keyPassword'])"
+    call "%APKSIGNER%" sign --ks "%KS_FILE%" --ks-key-alias "%KS_ALIAS%" --ks-pass file:build\.ks_pass --key-pass file:build\.key_pass --out "%APK_PATH%" build\aligned.apk
+    del /f /q build\.ks_pass build\.key_pass >nul 2>&1
+    if errorlevel 1 exit /b 1
+) else (
+    echo [SIGN] Using debug.keystore (non-release build)
+    if not exist debug.keystore (
+        keytool -genkey -v -keystore debug.keystore ^
+          -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 ^
+          -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+        if errorlevel 1 exit /b 1
+    )
+    call "%APKSIGNER%" sign --ks debug.keystore --ks-pass pass:android --out "%APK_PATH%" build\aligned.apk
+    if errorlevel 1 exit /b 1
+)
+call "%APKSIGNER%" verify --print-certs "%APK_PATH%"
 if errorlevel 1 exit /b 1
 
 REM Backup

@@ -64,18 +64,63 @@ def zipalign(in_apk, out_apk, alignment=4):
 zipalign("build/unsigned.apk", "build/aligned.apk")
 '
 
-if [ ! -f debug.keystore ]; then
-  keytool -genkey -v -keystore debug.keystore \
-    -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 \
-    -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-fi
-
 VERSION_NAME=$(grep -o 'android:versionName="[^"]*"' AndroidManifest.xml | cut -d'"' -f2)
 APK_NAME="HyperBatteryInfo-v${VERSION_NAME}.apk"
 APK_PATH="build/${APK_NAME}"
 
-$APKSIGNER sign --ks debug.keystore --ks-pass pass:android --out "$APK_PATH" build/aligned.apk
-$APKSIGNER verify "$APK_PATH"
+BUILD_MODE="${HBI_BUILD_TYPE:-auto}"
+if [ "${1:-}" = "--debug" ]; then BUILD_MODE="debug"; fi
+if [ "${1:-}" = "--release" ]; then BUILD_MODE="release"; fi
+
+RELEASE_PROPS="${HBI_RELEASE_PROPS:-$HOME/.android/sargaverse-release.properties}"
+cleanup_passfiles() {
+  rm -f build/.ks_pass build/.key_pass
+}
+trap cleanup_passfiles EXIT
+
+if [ "$BUILD_MODE" != "debug" ] && [ -f "$RELEASE_PROPS" ]; then
+  echo "[SIGN] Using production release keystore from $RELEASE_PROPS"
+  python3 - "$RELEASE_PROPS" << 'PY'
+import sys, os
+props = {}
+with open(sys.argv[1], "r", encoding="utf-8") as f:
+    for line in f:
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            props[k.strip()] = v.strip()
+for req in ("storeFile", "storePassword", "keyAlias", "keyPassword"):
+    if req not in props or not props[req]:
+        raise SystemExit(f"Missing {req} in {sys.argv[1]}")
+with open("build/.ks_pass", "w", encoding="utf-8") as f:
+    f.write(props["storePassword"])
+os.chmod("build/.ks_pass", 0o600)
+with open("build/.key_pass", "w", encoding="utf-8") as f:
+    f.write(props["keyPassword"])
+os.chmod("build/.key_pass", 0o600)
+print(f"KS_FILE={props['storeFile']}")
+print(f"KS_ALIAS={props['keyAlias']}")
+PY
+  KS_FILE=$(grep -m1 '^storeFile=' "$RELEASE_PROPS" | cut -d'=' -f2- | tr -d '\r')
+  KS_ALIAS=$(grep -m1 '^keyAlias=' "$RELEASE_PROPS" | cut -d'=' -f2- | tr -d '\r')
+  $APKSIGNER sign --ks "$KS_FILE" --ks-key-alias "$KS_ALIAS" --ks-pass file:build/.ks_pass --key-pass file:build/.key_pass --out "$APK_PATH" build/aligned.apk
+  cleanup_passfiles
+else
+  if [ "$BUILD_MODE" = "release" ]; then
+    echo "ERROR: Release signing requested but $RELEASE_PROPS was not found." >&2
+    exit 1
+  fi
+  echo "[SIGN] Using debug.keystore (non-release build)"
+  if [ ! -f debug.keystore ]; then
+    keytool -genkey -v -keystore debug.keystore \
+      -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 \
+      -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+  fi
+  $APKSIGNER sign --ks debug.keystore --ks-pass pass:android --out "$APK_PATH" build/aligned.apk
+fi
+
+$APKSIGNER verify --print-certs "$APK_PATH"
+(cd build && sha256sum "$APK_NAME" > "${APK_NAME}.sha256")
 
 BUILD_DATE=$(date +%Y-%m-%d)
 BUILD_TIMESTAMP=$(date +%Y-%m-%d_%H-%M-%S)

@@ -330,4 +330,54 @@ Hubungkan pengisi daya untuk merekam telemetri.</string>
     <string name="status_perm_granted">Diizinkan (Aktif)</string>
     <string name="status_perm_not_granted">Belum Diizinkan (POST_NOTIFICATIONS)</string>
     <string name="status_perm_blocked">Diblokir di Pengaturan Sistem</string>
+
+    <!-- First-Run Setup Wizard & Permissions Manager -->
+    <string name="settings_btn_setup_wizard">Wizard Setup &amp; Izin</string>
+    <string name="wizard_title">Selamat Datang di Hyper Battery Info</string>
+    <string name="wizard_subtitle">Verifikasi izin utama untuk telemetri perangkat keras dan notifikasi. Integrasi Xposed bersifat opsional dan hanya dibutuhkan untuk memodifikasi menu Perlindungan Baterai Pusat Keamanan HyperOS.</string>
+    <string name="wizard_btn_refresh">Segarkan Status</string>
+    <string name="wizard_btn_continue">Lanjut ke Dashboard</string>
+    <string name="wizard_btn_finish">Selesai</string>
+
+    <string name="wizard_status_checking">Memeriksa…</string>
+    <string name="wizard_root_title">Akses Root</string>
+    <string name="wizard_root_desc">Digunakan untuk membaca telemetri perangkat keras dan menjalankan fitur yang membutuhkan hak akses root.</string>
+    <string name="wizard_root_granted">Diizinkan (uid=0 terverifikasi)</string>
+    <string name="wizard_root_denied">Ditolak atau tidak tersedia</string>
+    <string name="wizard_root_pending">Perlu otorisasi</string>
+    <string name="wizard_root_btn_grant">Izinkan Root</string>
+    <string name="wizard_root_btn_retry">Coba Lagi Root</string>
+
+    <string name="wizard_notif_title">Izin Notifikasi</string>
+    <string name="wizard_notif_desc">Diperlukan pada Android 13+ untuk menampilkan notifikasi baterai live dan layanan latar belakang saat diaktifkan.</string>
+    <string name="wizard_notif_btn_grant">Berikan Izin</string>
+    <string name="wizard_notif_btn_settings">Buka Pengaturan</string>
+
+    <string name="wizard_xposed_title">Integrasi Xposed / LSPosed (Opsional)</string>
+    <string name="wizard_xposed_desc">Opsional. Hanya diperlukan untuk memodifikasi menu Perlindungan Baterai bawaan Pusat Keamanan HyperOS. Dashboard utama HBI tetap berfungsi penuh tanpa modul ini.</string>
+    <string name="wizard_xposed_not_installed">Modul atau manajer Xposed tidak tersedia</string>
+    <string name="wizard_xposed_not_enabled">Modul terpasang, belum diaktifkan di manajer</string>
+    <string name="wizard_xposed_no_scope">Modul aktif, scope Pusat Keamanan belum dipilih</string>
+    <string name="wizard_xposed_not_loaded">Aktif &amp; berscope; Pusat Keamanan belum berjalan (dimuat saat dibuka)</string>
+    <string name="wizard_xposed_running_unverified">Pusat Keamanan berjalan; aktivasi modul belum terverifikasi</string>
+    <string name="wizard_xposed_active">Aktif di Pusat Keamanan (%1$s)</string>
+    <string name="wizard_xposed_skipped">Dilewati (opsional)</string>
+    <string name="wizard_xposed_btn_manager">Buka Manajer</string>
+    <string name="wizard_xposed_btn_manual">Panduan Manual</string>
+    <string name="wizard_xposed_btn_restart_sc">Restart Pusat Keamanan</string>
+    <string name="wizard_xposed_btn_skip">Lewati</string>
+    <string name="wizard_xposed_btn_unskip">Cek Lagi</string>
+    <string name="wizard_xposed_manual_title">Aktivasi Manual Xposed</string>
+    <string name="wizard_xposed_manual_msg">1. Buka Manajer Xposed/LSPosed/Vector Anda.\n2. Aktifkan Hyper Battery Info.\n3. Centang Pusat Keamanan (com.miui.securitycenter) pada Scope.\n4. Kembali ke sini lalu ketuk Segarkan Status.</string>
+
+    <string name="wizard_sc_restart_title">Restart Pusat Keamanan?</string>
+    <string name="wizard_sc_restart_msg">Proses Pusat Keamanan (com.miui.securitycenter) akan dihentikan di latar belakang tanpa membuka antarmukanya. Modul HBI akan dimuat saat Pusat Keamanan dibuka kembali. Proses sistem lain dan perangkat tidak akan di-restart.</string>
+    <string name="wizard_sc_restart_confirm">Hentikan Proses</string>
+    <string name="wizard_sc_restarting">Menghentikan proses Pusat Keamanan…</string>
+    <string name="wizard_sc_restart_ok">Modul terkonfirmasi aktif pada proses baru Pusat Keamanan.</string>
+    <string name="wizard_sc_restart_stopped_waiting">Perintah restart selesai; Pusat Keamanan belum berjalan. Modul HBI akan dimuat saat dibuka kembali.</string>
+    <string name="wizard_sc_restart_unverified">Proses Pusat Keamanan berjalan (PID %1$s), namun aktivasi modul belum terverifikasi.</string>
+    <string name="wizard_sc_restart_reloaded">Proses Pusat Keamanan dihentikan. Modul HBI akan dimuat saat Pusat Keamanan dijalankan lagi.</string>
+    <string name="wizard_sc_restart_failed">Gagal menghentikan proses Pusat Keamanan. Silakan coba lagi atau ketuk Segarkan Status.</string>
+    <string name="wizard_sc_restart_blocked">Modul harus diaktifkan dan diberi scope Pusat Keamanan sebelum me-restart.</string>
 </resources>

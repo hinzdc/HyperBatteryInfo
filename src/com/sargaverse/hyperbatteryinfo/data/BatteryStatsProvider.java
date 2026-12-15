@@ -18,8 +18,22 @@ public class BatteryStatsProvider extends ContentProvider {
 
     public static final String AUTHORITY = "com.sargaverse.hyperbatteryinfo.provider";
     public static final String METHOD_GET_STATS = "get_stats";
+    public static final String METHOD_REPORT_XPOSED_ACTIVE = "report_xposed_active";
+    public static final String METHOD_GET_XPOSED_HEARTBEAT = "get_xposed_heartbeat";
     public static final String KEY_CHARGES_TODAY = "charges_today";
     public static final String KEY_IS_CHARGING = "is_charging";
+
+    private static volatile int sLastHbPid = -1;
+    private static volatile String sLastHbProcess = "";
+    private static volatile int sLastHbBootCount = -1;
+    private static volatile long sLastHbTimeMs = 0L;
+
+    public static void clearCachedHeartbeat() {
+        sLastHbPid = -1;
+        sLastHbProcess = "";
+        sLastHbBootCount = -1;
+        sLastHbTimeMs = 0L;
+    }
 
     @Override
     public boolean onCreate() {
@@ -28,6 +42,44 @@ public class BatteryStatsProvider extends ContentProvider {
 
     @Override
     public Bundle call(String method, String arg, Bundle extras) {
+        if (METHOD_REPORT_XPOSED_ACTIVE.equals(method)) {
+            Context ctx = getContext();
+            if (ctx != null && extras != null) {
+                int pid = extras.getInt("pid", -1);
+                String proc = extras.getString("process_name", "");
+                int bootCount = extras.getInt("boot_count", -1);
+                long reportedAt = extras.getLong("reported_at_ms", System.currentTimeMillis());
+                if (pid > 0 && proc != null && proc.startsWith("com.miui.securitycenter")) {
+                    sLastHbPid = pid;
+                    sLastHbProcess = proc;
+                    sLastHbBootCount = bootCount;
+                    sLastHbTimeMs = reportedAt;
+                    AppSettingsManager.getInstance(ctx.getApplicationContext())
+                            .recordXposedHeartbeat(pid, proc, bootCount, reportedAt);
+                    Bundle ack = new Bundle();
+                    ack.putBoolean("ok", true);
+                    return ack;
+                }
+            }
+            return null;
+        }
+        if (METHOD_GET_XPOSED_HEARTBEAT.equals(method)) {
+            Context ctx = getContext();
+            Bundle res = new Bundle();
+            if (sLastHbPid > 0) {
+                res.putInt("pid", sLastHbPid);
+                res.putString("process_name", sLastHbProcess);
+                res.putInt("boot_count", sLastHbBootCount);
+                res.putLong("reported_at_ms", sLastHbTimeMs);
+            } else if (ctx != null) {
+                AppSettingsManager prefs = AppSettingsManager.getInstance(ctx.getApplicationContext());
+                res.putInt("pid", prefs.getXposedHeartbeatPid());
+                res.putString("process_name", prefs.getXposedHeartbeatProcess());
+                res.putInt("boot_count", prefs.getXposedHeartbeatBootCount());
+                res.putLong("reported_at_ms", prefs.getXposedHeartbeatTimeMs());
+            }
+            return res;
+        }
         if (METHOD_GET_STATS.equals(method)) {
             Context ctx = getContext();
             if (ctx != null) {
